@@ -30,4 +30,4 @@ GitHub is the only place this project lives, and [Claude Code](https://claude.co
 - GitHub Actions runs tests, build and a migration safety check on every pull request, and applies additive database migrations to Supabase ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
 - Vercel builds a preview for every pull request (against the live database) and deploys `main` to production.
 - Claude Code does the git work and follows [CLAUDE.md](CLAUDE.md). Project commands: `/nova` (start a change), `/predogled` (preview link), `/objavi` (merge and go live).
-- New collaborator setup: [docs/navodila-za-sodelavca.md](docs/navodila-za-sodelavca.md).
+- New collaborator setup: send them [docs/za-sodelavca/CLAUDE.md](docs/za-sodelavca/CLAUDE.md), see [docs/navodila-za-sodelavca.md](docs/navodila-za-sodelavca.md).

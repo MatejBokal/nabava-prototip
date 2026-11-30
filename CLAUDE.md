@@ -58,4 +58,4 @@ There is only one Supabase project and it holds the real data. Previews and prod
 ## Known leftovers
 
 - `docs/plans/` holds the earlier feature plans. They are history, not instructions.
-- `docs/navodila-za-sodelavca.md` is the one-time setup guide for a new collaborator's computer.
+- `docs/za-sodelavca/CLAUDE.md` is the setup file sent to a new collaborator (it sets up their computer when opened in an empty folder); ignore it otherwise. `docs/navodila-za-sodelavca.md` explains how to use it.
