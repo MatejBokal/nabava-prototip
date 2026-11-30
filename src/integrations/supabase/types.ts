@@ -14,6 +14,70 @@ export type Database = {
   }
   public: {
     Tables: {
+      article_packagings: {
+        Row: {
+          article_id: string
+          created_at: string
+          package_size: number
+          unit: string
+        }
+        Insert: {
+          article_id: string
+          created_at?: string
+          package_size?: number
+          unit?: string
+        }
+        Update: {
+          article_id?: string
+          created_at?: string
+          package_size?: number
+          unit?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_packagings_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: true
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_recipes: {
+        Row: {
+          article_id: string
+          created_at: string
+          factor: number
+          id: string
+          sales_name: string
+          unit: string
+        }
+        Insert: {
+          article_id: string
+          created_at?: string
+          factor?: number
+          id?: string
+          sales_name: string
+          unit?: string
+        }
+        Update: {
+          article_id?: string
+          created_at?: string
+          factor?: number
+          id?: string
+          sales_name?: string
+          unit?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_recipes_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       article_recipes: {
         Row: {
           created_at: string

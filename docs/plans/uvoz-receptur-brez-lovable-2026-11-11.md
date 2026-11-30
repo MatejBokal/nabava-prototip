@@ -1,6 +1,6 @@
 # Uvoz receptur iz Google Preglednic brez Lovable
 
-Status: **odloženo** (odločitev 11. 11. 2026). Ta načrt je še v teku, ne zgodovina.
+Status: **nadomeščeno** (30. 11. 2026). Recepture in pakiranja so zdaj v bazi (tabeli `sales_recipes` in `article_packagings`) in se urejajo v Nastavitvah; funkcija `read-recipes` je odstranjena. Ta načrt je samo še zgodovina.
 
 ## 1. Stanje
 
