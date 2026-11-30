@@ -27,8 +27,8 @@ import {
 } from '@/components/ui/alert-dialog';
 
 function CategoryOrderList({ category }: { category: Category }) {
-  const { suppliers, addSupplier, updateSupplier, deleteSupplier, reorderSuppliers } = useSuppliers(category);
-  const { articles, addArticle, updateArticle, deleteArticle, reorderArticles, reorderArticlesByStorage } = useArticles(category);
+  const { suppliers, loaded: suppliersLoaded, addSupplier, updateSupplier, deleteSupplier, reorderSuppliers } = useSuppliers(category);
+  const { articles, loaded: articlesLoaded, addArticle, updateArticle, deleteArticle, reorderArticles, reorderArticlesByStorage } = useArticles(category);
   const { storageTypes, addStorageType, deleteStorageType, reorderStorageTypes } = useStorageTypes(category);
   const { orders, getOrder, hasOrderEntry, getOrderLatest, hasOrderEntryLatest, updateOrder, clearOrders, flushOrderWrites } = useOrders();
   const { getTemplate } = useEmailTemplates();
@@ -94,6 +94,10 @@ function CategoryOrderList({ category }: { category: Category }) {
     clearExclusions();
     setSentSuppliers(new Set());
   };
+
+  if (!suppliersLoaded || !articlesLoaded) {
+    return <div className="py-24 text-center text-sm text-muted-foreground">Nalaganje…</div>;
+  }
 
   return (
     <RecipeDemandContext.Provider value={ctx}>

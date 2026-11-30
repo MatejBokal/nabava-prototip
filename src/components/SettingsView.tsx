@@ -109,8 +109,10 @@ function TemplateEditor({
     <div className="space-y-2">
       <Input value={subject} onChange={e => setSubject(e.target.value)}
         className={`text-sm bg-background ${compact ? 'h-8' : 'h-9'}`} placeholder="Zadeva" />
+      {/* Grows with the text so the whole message is visible on a phone without scrolling inside the box */}
       <Textarea value={body} onChange={e => setBody(e.target.value)}
-        className={`text-sm bg-background resize-none ${compact ? 'min-h-[80px]' : 'min-h-[120px]'}`} placeholder="Telo sporočila..." />
+        rows={Math.max(compact ? 4 : 6, body.split('\n').length + 1)}
+        className="text-sm bg-background resize-none" placeholder="Telo sporočila..." />
       {changed && (
         <Button size="sm" onClick={() => onSave(subject, body)} className="w-full text-xs">Shrani predlogo</Button>
       )}
