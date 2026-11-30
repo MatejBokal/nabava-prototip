@@ -24,14 +24,21 @@ async function fetchAll() {
   return { recipes, packagings };
 }
 
+// A bulk import fires one realtime event per row; reload once after they settle, not once per row.
+let refetchTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleRefetch() {
+  clearTimeout(refetchTimer);
+  refetchTimer = setTimeout(() => { fetchAll().catch(console.error); }, 400);
+}
+
 function start() {
   if (started) return;
   started = true;
   fetchAll().catch(console.error);
   supabase
     .channel(`sales-recipes-${Date.now()}-${Math.random()}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'sales_recipes' }, () => { fetchAll().catch(console.error); })
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'article_packagings' }, () => { fetchAll().catch(console.error); })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'sales_recipes' }, scheduleRefetch)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'article_packagings' }, scheduleRefetch)
     .subscribe();
 }
 
