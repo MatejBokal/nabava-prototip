@@ -4,14 +4,13 @@
 
 ## Za človeka (to prebereš ti)
 
-1. Na računalniku v mapi **Dokumenti** ustvari novo, **prazno** mapo z imenom **Nabava**.
-2. To datoteko shrani v to mapo. Ime mora ostati natanko `CLAUDE.md`.
-3. Odpri aplikacijo **Claude** (prenos: https://claude.ai/download), pojdi na zavihek **Code** in kot mapo izberi **Dokumenti\Nabava**.
-4. Napiši **Začni** in pošlji.
+1. To datoteko shrani v mapo, v kateri želiš imeti projekt. Ime mora ostati natanko `CLAUDE.md`.
+2. Odpri aplikacijo **Claude** (prenos: https://claude.ai/download), pojdi na zavihek **Code** in izberi to mapo.
+3. Napiši **Začni** in pošlji.
 
 Claude bo naredil vse ostalo. Vmes te bo prosil za nekaj stvari: da potrdiš namestitev programov, da se v brskalniku prijaviš v GitHub in da vpišeš svoje ime. Ko te vpraša za dovoljenje za ukaz, ga potrdi.
 
-Od Mateja potrebuješ samo **povabilo na GitHub** (pride po e-pošti) in **račun za aplikacijo** (e-pošta in geslo).
+Za predogled in aplikacijo uporabljaš isti račun kot sicer.
 
 ---
 
@@ -25,8 +24,14 @@ Work through the steps in order. Check before each step whether it is already do
 
 ### 1. Check the folder
 
-- This folder must contain only this `CLAUDE.md` (hidden files and an empty `.claude` folder are fine). If it holds other files, ask them to create a new empty folder `Dokumenti\Nabava`, move this file there and open that folder in Claude instead. Stop until they have.
-- If the folder already is a git repository with `origin` = `https://github.com/MatejBokal/nabava-prototip.git`, setup was done before: jump to step 6.
+Decide where the project goes, and remember it as **the project folder**:
+
+- If this folder already is a git repository with `origin` = `https://github.com/MatejBokal/nabava-prototip.git`, setup was done before: the project folder is this folder; jump to step 6.
+- If a subfolder `nabava-prototip` exists and is that repository, setup was done before in a subfolder: the project folder is that subfolder; jump to step 6.
+- If this folder contains nothing but this `CLAUDE.md` (hidden files and a `.claude` folder do not count), the project folder is **this folder** (step 5, option A).
+- Otherwise the folder holds other files. Never move, change or delete them. The project folder is a new subfolder **`nabava-prototip`** here (step 5, option B). If the other files look like an older copy of this app (for example a `package.json` or `src` folder), tell them the old copy stays untouched and the current version goes into the subfolder.
+
+Tell them in one sentence where the project will be.
 
 ### 2. Install programs
 
@@ -57,9 +62,9 @@ Mac:
 - `git config --global user.email "<id>+<login>@users.noreply.github.com"`, using `gh api user --jq '.id'` and `gh api user --jq '.login'`. This keeps their real e-mail private.
 - Windows only: `git config --global core.autocrlf true`.
 
-### 5. Download the project into this folder
+### 5. Download the project
 
-Run in this folder:
+**A) Into this folder** (it held only this file). Run here:
 
 ```
 git init -b main
@@ -68,7 +73,11 @@ git fetch origin
 git checkout -f -B main origin/main
 ```
 
-This replaces this setup file with the project's own `CLAUDE.md`. That is intended. Then run `npm ci`, `npm test` and `npm run build`. All three must succeed.
+This replaces this setup file with the project's own `CLAUDE.md`. That is intended.
+
+**B) Into a subfolder** (this folder holds other files): `gh repo clone MatejBokal/nabava-prototip nabava-prototip`. Leave this setup file where it is.
+
+Then, in the project folder, run `npm ci`, `npm test` and `npm run build`. All three must succeed.
 
 Do **not** create a `.env` file. They never run the app on this computer; changes are tried on a preview link.
 
@@ -76,7 +85,7 @@ Do **not** create a `.env` file. They never run the app on this computer; change
 
 Tell them, in Slovenian and plainly:
 
-- Setup is finished. From now on they always work in the **Dokumenti\Nabava** folder in the Claude app (Code tab).
+- Setup is finished. From now on they always open **the project folder** in the Claude app (Code tab). Give its full path; if it is the subfolder (option B), say clearly that it is the `nabava-prototip` folder inside the folder they have open now, not this one.
 - For each new change, start a **new conversation** in that folder. That is important now, because the new conversation loads the project's rules and commands.
 - The three commands:
   - `/nova` and a description of the change, e.g. `/nova pri dobavitelju bi rad imel še telefonsko številko`: Claude explains what it will do and builds it.
@@ -84,4 +93,4 @@ Tell them, in Slovenian and plainly:
   - `/objavi`: the change goes live at https://nabava-prototip.vercel.app within about a minute.
 - Some database changes (deleting or renaming things, changing existing data) Claude is not allowed to do alone. Then it will say that Matej has to do that part.
 - If something is unclear, they can just ask Claude, e.g. "kaj sem danes spremenil?".
-- If they do not have an app account yet, they should ask Matej for one.
+- They log in to the app and the preview with the account they already use.
