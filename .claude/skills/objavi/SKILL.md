@@ -1,7 +1,6 @@
 ---
 name: objavi
 description: Put the current change live in production by merging its pull request into main. Use only when the user explicitly asks to publish ("objavi", "daj v živo", "publish", "ship it").
-disable-model-invocation: true
 ---
 
 Publish the current change. Only do this because the user asked for it now.
