@@ -942,7 +942,7 @@ export function OrderList({
   }, [viewMode, storageKeys, groupedByStorage, supplierKeys, grouped, supplierNameById, storageTypes]);
 
   return (
-    <div className="pb-[calc(7rem+var(--safe-bottom))]" style={{ '--hdr': `calc(${headerH}px + var(--safe-top))` } as React.CSSProperties}>
+    <div className="min-h-dvh pb-[calc(7rem+var(--safe-bottom))]" style={{ '--hdr': `calc(${headerH}px + var(--sticky-top))` } as React.CSSProperties}>
       {quickEntryOpen && (
         <QuickEntry
           items={quickEntryItems}
@@ -953,7 +953,7 @@ export function OrderList({
         />
       )}
       {/* Sticky header */}
-      <div ref={headerRef} className="sticky top-[var(--safe-top)] z-20 bg-background border-b border-border">
+      <div ref={headerRef} className="sticky top-[var(--sticky-top)] z-20 bg-background border-b border-border">
         <div className="px-3 pt-2 pb-1.5 flex gap-2">
           <div className="relative flex-1">
             <Input placeholder="Iskanje artiklov..." value={filter} onChange={e => setFilter(e.target.value)} className="bg-card pr-8" />
