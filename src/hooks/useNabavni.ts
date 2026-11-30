@@ -6,6 +6,7 @@ import { Supplier, Article, OrderEntry, EmailTemplate, Category, StorageTypeEntr
 
 export function useSuppliers(category: Category) {
   const [allSuppliers, setAllSuppliers] = useState<Supplier[]>([]);
+  const [loaded, setLoaded] = useState(false);
 
   const fetchSuppliers = useCallback(async () => {
     const { data } = await supabase.from('suppliers').select('*').order('sort_order' as any).order('created_at');
@@ -15,6 +16,7 @@ export function useSuppliers(category: Category) {
       sortOrder: (s as any).sort_order ?? 0,
       category: ((s as any).category as Category) || 'hrana',
     })));
+    setLoaded(true);
   }, []);
 
   useEffect(() => {
@@ -68,11 +70,12 @@ export function useSuppliers(category: Category) {
     await Promise.all(updates);
   };
 
-  return { suppliers, addSupplier, updateSupplier, deleteSupplier, reorderSuppliers };
+  return { suppliers, loaded, addSupplier, updateSupplier, deleteSupplier, reorderSuppliers };
 }
 
 export function useArticles(category: Category) {
   const [allArticles, setAllArticles] = useState<Article[]>([]);
+  const [articlesLoaded, setLoaded] = useState(false);
 
   const fetchArticles = useCallback(async () => {
     const { data } = await supabase.from('articles').select('*').order('sort_order' as any).order('created_at');
@@ -87,6 +90,7 @@ export function useArticles(category: Category) {
       storageSortOrder: (a as any).storage_sort_order ?? 0,
       category: ((a as any).category as Category) || 'hrana',
     })));
+    setLoaded(true);
   }, []);
 
   useEffect(() => {
@@ -159,7 +163,7 @@ export function useArticles(category: Category) {
     await supabase.from('articles').delete().eq('id', id);
   };
 
-  return { articles, addArticle, updateArticle, deleteArticle, reorderArticles, reorderArticlesByStorage };
+  return { articles, loaded: articlesLoaded, addArticle, updateArticle, deleteArticle, reorderArticles, reorderArticlesByStorage };
 }
 
 export function useOrders() {

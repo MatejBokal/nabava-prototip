@@ -211,15 +211,25 @@ function ArticleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto">
+      {/* Editing: don't focus a field on open, so the phone keyboard doesn't pop up just to look */}
+      <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto" onOpenAutoFocus={isNew ? undefined : e => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle>{isNew ? 'Nov artikel' : 'Uredi artikel'}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
-          <Input value={name} onChange={e => setName(e.target.value)} placeholder="Ime artikla" className="h-9 text-sm" autoFocus />
+          <label className="block space-y-1">
+            <span className="text-xs text-muted-foreground">Ime artikla</span>
+            <Input value={name} onChange={e => setName(e.target.value)} placeholder="Ime artikla" className="h-9 text-sm" autoFocus={isNew} />
+          </label>
           <div className="grid grid-cols-2 gap-2">
-            <Input value={unit} onChange={e => setUnit(e.target.value)} placeholder="Enota (kos, kg...)" className="h-9 text-sm" />
-            <Input type="number" value={targetStock} onChange={e => setTargetStock(e.target.value)} placeholder="Ciljna zaloga" className="h-9 text-sm" />
+            <label className="block space-y-1">
+              <span className="text-xs text-muted-foreground">Enota</span>
+              <Input value={unit} onChange={e => setUnit(e.target.value)} placeholder="kos, kg ..." className="h-9 text-sm" />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs text-muted-foreground">Ciljna zaloga</span>
+              <Input type="number" inputMode="decimal" value={targetStock} onChange={e => setTargetStock(e.target.value)} placeholder="—" className="h-9 text-sm" />
+            </label>
           </div>
           <Select value={supplierId || '_none'} onValueChange={v => setSupplierId(v === '_none' ? '' : v)}>
             <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Dobavitelj" /></SelectTrigger>
@@ -249,8 +259,14 @@ function ArticleDialog({
               ))}
             </div>
           </div>
-          <Input value={supplierArticleName} onChange={e => setSupplierArticleName(e.target.value)} placeholder="Ime pri dobavitelju" className="h-9 text-sm" />
-          <Input value={note} onChange={e => setNote(e.target.value)} placeholder="Interna opomba" className="h-9 text-sm" />
+          <label className="block space-y-1">
+            <span className="text-xs text-muted-foreground">Ime pri dobavitelju (v naročilu)</span>
+            <Input value={supplierArticleName} onChange={e => setSupplierArticleName(e.target.value)} placeholder="Če je drugačno od imena artikla" className="h-9 text-sm" />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs text-muted-foreground">Interna opomba</span>
+            <Input value={note} onChange={e => setNote(e.target.value)} placeholder="Vidna samo v aplikaciji" className="h-9 text-sm" />
+          </label>
           {!isNew && <RecipeEditor article={article} />}
           <div className="flex gap-2">
             <Button onClick={handleSave} className="flex-1">{isNew ? 'Dodaj' : 'Shrani'}</Button>
@@ -319,10 +335,10 @@ function SupplierDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-w-sm" onOpenAutoFocus={e => e.preventDefault()}>
         <DialogHeader><DialogTitle>Uredi dobavitelja</DialogTitle></DialogHeader>
         <div className="space-y-3">
-          <Input value={name} onChange={e => setName(e.target.value)} placeholder="Ime dobavitelja" className="h-9 text-sm" autoFocus />
+          <Input value={name} onChange={e => setName(e.target.value)} placeholder="Ime dobavitelja" className="h-9 text-sm" />
           <div className="flex gap-2">
             <Button variant={contactMethod === 'email' ? 'default' : 'outline'} size="sm" className="flex-1 gap-1 text-xs" onClick={() => setContactMethod('email')}>
               <Mail className="w-3.5 h-3.5" /> Email
@@ -914,7 +930,7 @@ export function OrderList({
     const list: { article: Article; storageLabel: string; supplierLabel: string }[] = [];
     const push = (a: Article) => list.push({
       article: a,
-      storageLabel: a.storageType || 'Ostalo',
+      storageLabel: storageTypes.find(t => t.name.toLowerCase() === (a.storageType || '').toLowerCase())?.name || 'Ostalo',
       supplierLabel: supplierNameById[a.supplierId] || 'Brez dobavitelja',
     });
     if (viewMode === 'storage') {
@@ -923,7 +939,7 @@ export function OrderList({
       supplierKeys.forEach(sid => (grouped[sid] || []).forEach(push));
     }
     return list;
-  }, [viewMode, storageKeys, groupedByStorage, supplierKeys, grouped, supplierNameById]);
+  }, [viewMode, storageKeys, groupedByStorage, supplierKeys, grouped, supplierNameById, storageTypes]);
 
   return (
     <div className="pb-[calc(7rem+var(--safe-bottom))]" style={{ '--hdr': `calc(${headerH}px + var(--safe-top))` } as React.CSSProperties}>
