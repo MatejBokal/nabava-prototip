@@ -117,6 +117,9 @@
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
     --safe-right: env(safe-area-inset-right, 0px);
+    /* Set by lib/keyboardOffset.ts while the on-screen keyboard shifts the page */
+    --kb-top: 0px;
+    --sticky-top: calc(var(--safe-top) + var(--kb-top));
   }
   body {
     padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
@@ -125,7 +128,7 @@
   body::before {
     content: "";
     position: fixed;
-    inset: 0 0 auto 0;
+    inset: var(--kb-top) 0 auto 0;
     height: var(--safe-top);
     background: hsl(var(--background));
     z-index: 40;
