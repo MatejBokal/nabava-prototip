@@ -1,0 +1,83 @@
+# Runs on every pull request and on every merge to main.
+#  1. Tests and build must pass (required before a pull request can be merged).
+#  2. New database migrations must be additive only (required before merging).
+#  3. Additive migrations are then applied to the live Supabase database, already while the
+#     pull request is open, so the Vercel preview link can use the new tables/columns.
+#     A migration is applied once; its version is recorded in supabase_migrations.schema_migrations.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-build:
+    name: Tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  migration-check:
+    name: Migration safety
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Check new migrations are additive only
+        if: github.event_name == 'pull_request'
+        run: node scripts/check-migrations.mjs --base origin/${{ github.base_ref }}
+      - name: Nothing to check outside pull requests
+        if: github.event_name != 'pull_request'
+        run: echo "Unapplied migrations are checked again in the apply step."
+
+  apply-migrations:
+    name: Apply migrations to Supabase
+    needs: [test-build, migration-check]
+    # Pull requests from forks never get the database secret.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    concurrency:
+      group: supabase-migrations
+      cancel-in-progress: false
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Apply unapplied migrations
+        run: |
+          set -euo pipefail
+          if [ -z "$DB_URL" ]; then
+            echo "::warning::SUPABASE_DB_URL secret is not set; skipping migrations."
+            exit 0
+          fi
+          applied=$(psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "select version from supabase_migrations.schema_migrations")
+          count=0
+          for f in supabase/migrations/*.sql; do
+            base=$(basename "$f" .sql)
+            version=${base%%_*}
+            name=${base#*_}
+            if grep -qx "$version" <<<"$applied"; then continue; fi
+            # Re-check every unapplied file here too, so a destructive migration that reached
+            # main is never run automatically. The owner applies those by hand.
+            node scripts/check-migrations.mjs "$f"
+            echo "Applying $f"
+            psql "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction \
+              -f "$f" \
+              -c "insert into supabase_migrations.schema_migrations (version, name) values ('$version', '$name')"
+            count=$((count + 1))
+          done
+          echo "Applied $count migration(s)."
