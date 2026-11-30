@@ -29,5 +29,4 @@ If the person you are talking to is not technical: reply in the language they wr
 
 ## Known leftovers
 
-- `supabase/functions/read-recipes` still reads Google Sheets through Lovable's connector gateway (`LOVABLE_API_KEY`, `GOOGLE_SHEETS_API_KEY`). It only works while that connection exists. It should be rewritten to call the Google Sheets API directly.
 - `docs/plans/` holds the earlier feature plans. They are history, not instructions.

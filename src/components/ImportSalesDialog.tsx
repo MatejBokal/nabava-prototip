@@ -1,26 +1,13 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Article, OrderEntry } from '@/types/nabavni';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
-import { normalizeText } from '@/lib/utils';
-import { parseSalesFile, computeImport, ImportResult, SalesRow } from '@/lib/salesImport';
-import { FileUp, Loader2, AlertTriangle } from 'lucide-react';
-
-const SHEET_ID_KEY = 'nabavni-recipes-sheet-id';
-
-export function getRecipesSheetId(): string {
-  return localStorage.getItem(SHEET_ID_KEY) ?? '';
-}
-export function setRecipesSheetId(v: string) {
-  localStorage.setItem(SHEET_ID_KEY, extractSheetId(v));
-}
-export function extractSheetId(input: string): string {
-  const m = input.match(/\/d\/([a-zA-Z0-9-_]+)/);
-  return m ? m[1] : input.trim();
-}
+import { parseSalesFile, computeImport, SalesRow } from '@/lib/salesImport';
+import { useSalesRecipes } from '@/hooks/useSalesRecipes';
+import { useRecipes } from '@/hooks/useRecipes';
+import { SalesRecipeForm } from './SalesRecipeForm';
+import { FileUp, Loader2, Plus } from 'lucide-react';
 
 interface Props {
   open: boolean;
@@ -31,46 +18,29 @@ interface Props {
 
 export function ImportSalesDialog({ open, onOpenChange, articles, updateOrder }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [sheetIdInput, setSheetIdInput] = useState(getRecipesSheetId());
+  const { recipes, packagings, refresh } = useSalesRecipes();
+  const { articles: allArticles } = useRecipes();
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<ImportResult | null>(null);
   const [sales, setSales] = useState<SalesRow[] | null>(null);
-  const [unmatchedArticles, setUnmatchedArticles] = useState<string[]>([]);
+  const [adding, setAdding] = useState<string | null>(null);
 
-  const sheetKey = (s: string) => normalizeText(s).replace(/\s+/g, ' ').trim();
+  // Recomputed whenever recipes change, so a recipe added below shows up at once.
+  const result = useMemo(() => (sales ? computeImport(sales, recipes, packagings) : null), [sales, recipes, packagings]);
 
-  const matchedLines = () => {
-    if (!result) return [];
-    return result.lines.map(l => ({
-      ...l,
-      article: articles.find(a => sheetKey(a.name) === sheetKey(l.articleName)) ?? null,
-    }));
-  };
+  const nameById = new Map(allArticles.map(a => [a.id, a.name]));
+  // Only articles in the current view (category) can be filled in here.
+  const inView = new Set(articles.map(a => a.id));
+  const lines = (result?.lines ?? []).map(l => ({ ...l, name: nameById.get(l.articleId) ?? '?', inView: inView.has(l.articleId) }));
+  const fillable = lines.filter(l => l.inView);
+
+  const reset = () => { setSales(null); setAdding(null); };
 
   const handleFile = async (file: File) => {
-    const sheetId = extractSheetId(sheetIdInput);
-    if (!sheetId) {
-      toast({ title: 'Manjka preglednica', description: 'Najprej prilepi povezavo do Google preglednice z recepturami.', variant: 'destructive' });
-      return;
-    }
-    setRecipesSheetId(sheetId);
     setLoading(true);
-    setResult(null);
+    reset();
     try {
-      const parsed = await parseSalesFile(file);
+      const [parsed] = await Promise.all([parseSalesFile(file), refresh()]);
       setSales(parsed);
-
-      const { data, error } = await supabase.functions.invoke('read-recipes', { body: { spreadsheetId: sheetId } });
-      if (error) throw new Error(error.message);
-      if (data?.error) throw new Error(data.error);
-
-      const res = computeImport(parsed, data.recipes ?? [], data.packagings ?? []);
-      setResult(res);
-
-      const missing = res.lines
-        .filter(l => !articles.some(a => sheetKey(a.name) === sheetKey(l.articleName)))
-        .map(l => l.articleName);
-      setUnmatchedArticles(missing);
     } catch (e) {
       console.error(e);
       toast({ title: 'Uvoz ni uspel', description: String((e as Error).message ?? e), variant: 'destructive' });
@@ -81,36 +51,25 @@ export function ImportSalesDialog({ open, onOpenChange, articles, updateOrder }:
   };
 
   const apply = async () => {
-    const lines = matchedLines().filter(l => l.article);
-    for (const l of lines) {
-      await updateOrder(l.article!.id, { manualOrderQty: l.packages });
+    for (const l of fillable) {
+      await updateOrder(l.articleId, { manualOrderQty: l.packages });
     }
-    toast({ title: 'Nabava izpolnjena', description: `Izpolnjenih ${lines.length} artiklov iz prodaje.` });
+    toast({ title: 'Nabava izpolnjena', description: `Izpolnjenih ${fillable.length} artiklov iz prodaje.` });
     onOpenChange(false);
-    setResult(null);
-    setSales(null);
+    reset();
   };
 
-  const lines = matchedLines();
-  const matchedCount = lines.filter(l => l.article).length;
-
   return (
-    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) { setResult(null); setSales(null); } }}>
+    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) reset(); }}>
       <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Uvozi prodajo</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-3">
-          <div>
-            <label className="text-xs font-medium text-muted-foreground">Google preglednica z recepturami (povezava ali ID)</label>
-            <Input
-              value={sheetIdInput}
-              onChange={e => { setSheetIdInput(e.target.value); setRecipesSheetId(e.target.value); }}
-              placeholder="https://docs.google.com/spreadsheets/d/…"
-              className="mt-1 text-sm"
-            />
-          </div>
+          <p className="text-xs text-muted-foreground">
+            Recepture se urejajo v Nastavitvah (Recepture za uvoz prodaje).
+          </p>
 
           <input
             ref={fileRef}
@@ -131,43 +90,47 @@ export function ImportSalesDialog({ open, onOpenChange, articles, updateOrder }:
               {lines.length > 0 && (
                 <div className="rounded-lg border border-border divide-y divide-border">
                   {lines.map(l => (
-                    <div key={l.articleName} className="px-3 py-2 flex items-center justify-between gap-2 text-sm">
-                      <span className={`truncate ${l.article ? '' : 'text-destructive'}`}>
-                        {l.articleName}{!l.article && ' (ni v aplikaciji)'}
-                      </span>
+                    <div key={l.articleId} className={`px-3 py-2 flex items-center justify-between gap-2 text-sm ${l.inView ? '' : 'opacity-50'}`}>
+                      <span className="truncate">{l.name}{!l.inView && ' (drug pogled)'}</span>
                       <span className="shrink-0 text-xs text-muted-foreground">
-                        {l.consumption} {l.consumptionUnit} → <b className="text-foreground">{l.packages} {l.packageUnit}</b>
+                        {String(l.consumption).replace('.', ',')} {l.consumptionUnit} → <b className="text-foreground">{l.packages} {l.packageUnit}</b>
                       </span>
                     </div>
                   ))}
                 </div>
               )}
 
-              {unmatchedArticles.length > 0 && (
-                <p className="text-xs text-destructive flex gap-1">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  Ti artikli iz preglednice ne obstajajo v aplikaciji: {unmatchedArticles.join(', ')}. Dodaj jih ali popravi ime v preglednici.
-                </p>
-              )}
-
               {result.unknown.length > 0 && (
                 <div>
                   <p className="text-xs font-medium text-muted-foreground mb-1">
-                    Neznani prodajni nazivi (dodaj jih v zavihek Recepture):
+                    Prodajni nazivi brez recepture ({result.unknown.length}). Dodaj artikel, ali pa jih pusti, če ne porabljajo zaloge:
                   </p>
-                  <div className="rounded-lg border border-dashed border-border max-h-32 overflow-y-auto">
+                  <div className="rounded-lg border border-dashed border-border max-h-64 overflow-y-auto divide-y divide-border">
                     {result.unknown.map(u => (
-                      <div key={u.name} className="px-3 py-1 text-xs flex justify-between gap-2">
-                        <span className="truncate">{u.name}</span>
-                        <span className="text-muted-foreground shrink-0">{u.qty}</span>
+                      <div key={u.name} className="px-3 py-1.5 text-xs space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate">{u.name}</span>
+                          <span className="flex items-center gap-1 shrink-0">
+                            <span className="text-muted-foreground">{String(u.qty).replace('.', ',')}</span>
+                            {adding !== u.name && (
+                              <button type="button" onClick={() => setAdding(u.name)} aria-label={`Dodaj recepturo za ${u.name}`}
+                                className="p-0.5 text-primary hover:text-primary/80">
+                                <Plus className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </span>
+                        </div>
+                        {adding === u.name && (
+                          <SalesRecipeForm articles={allArticles} salesName={u.name} onDone={() => setAdding(null)} />
+                        )}
                       </div>
                     ))}
                   </div>
                 </div>
               )}
 
-              <Button onClick={apply} disabled={matchedCount === 0} className="w-full bg-green-600 hover:bg-green-700 text-white">
-                Izpolni nabavo ({matchedCount} artiklov)
+              <Button onClick={apply} disabled={fillable.length === 0} className="w-full bg-green-600 hover:bg-green-700 text-white">
+                Izpolni nabavo ({fillable.length} artiklov)
               </Button>
             </div>
           )}

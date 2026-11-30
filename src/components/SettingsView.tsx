@@ -7,6 +7,7 @@ import { ChevronLeft, LogOut } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { StorageSettings } from './StorageSettings';
+import { SalesRecipeSettings } from './SalesRecipeSettings';
 import { supabase } from '@/integrations/supabase/client';
 
 interface SettingsViewProps {
@@ -33,6 +34,8 @@ export function SettingsView({
 
       <div className="px-4 mt-6 space-y-8">
         <StorageSettings />
+        <Separator />
+        <SalesRecipeSettings />
         <Separator />
         <h2 className="text-base font-semibold -mb-4">Email / SMS predloge</h2>
         <div>
