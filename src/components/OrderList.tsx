@@ -485,18 +485,18 @@ function SortableArticleCard({
           >
             <GripVertical className="w-4 h-4" />
           </button>
-          <button className={`text-left hover:underline decoration-dashed underline-offset-2 cursor-pointer min-w-0 ${isCollapsed ? 'truncate' : 'break-words'}`} onClick={onEdit}>
-            <span className="font-medium text-sm leading-snug">{article.name}</span>
+          {/* Unit and target flow inline after the name so the name gets the full width and wraps at spaces */}
+          <button className={`text-left cursor-pointer min-w-0 flex-1 leading-snug ${isCollapsed ? 'truncate' : 'break-words'}`} onClick={onEdit}>
+            <span className="font-medium text-sm hover:underline decoration-dashed underline-offset-2">{article.name}</span>
+            {!isCollapsed && (
+              <span className="whitespace-nowrap">
+                {' '}<span className="text-muted-foreground text-xs">({article.unit})</span>
+                {article.targetStock > 0 && (
+                  <span className="text-primary text-xs font-bold"> / {article.targetStock}</span>
+                )}
+              </span>
+            )}
           </button>
-
-          {!isCollapsed && (
-            <div className="flex items-center gap-1 shrink-0">
-              <span className="text-muted-foreground text-xs">({article.unit})</span>
-              {article.targetStock > 0 && (
-                <span className="text-primary text-xs font-bold">/ {article.targetStock}</span>
-              )}
-            </div>
-          )}
         </div>
         {!isCollapsed && (
           <div className="shrink-0 flex items-center gap-1">
