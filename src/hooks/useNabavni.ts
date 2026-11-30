@@ -110,6 +110,8 @@ export function useArticles(category: Category) {
       note: article.note,
       storage_type: article.storageType,
       sort_order: article.sortOrder,
+      // Without this the DB default (0) puts every new article at the top of its storage
+      storage_sort_order: article.storageSortOrder ?? 9999,
       category: article.category,
     } as any);
   };
