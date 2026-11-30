@@ -56,7 +56,7 @@ export function QuickEntry({ items, storageTypes, getOrder, updateOrder, onClose
   const prev = () => { commit(); setIndex(i => Math.max(0, i - 1)); };
 
   return (
-    <div className="fixed inset-0 z-50 bg-background flex flex-col">
+    <div className="fixed inset-0 z-50 bg-background flex flex-col pt-[var(--safe-top)] pb-[var(--safe-bottom)] pl-[var(--safe-left)] pr-[var(--safe-right)]">
       <div className="flex items-center justify-between px-4 py-3 border-b border-border">
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">Hitri vnos</p>

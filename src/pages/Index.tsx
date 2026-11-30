@@ -3,6 +3,7 @@ import { useSuppliers, useArticles, useOrders, useEmailTemplates, useStorageType
 import { flushAllPending } from '@/hooks/useDebouncedUpdate';
 import { useMemo } from 'react';
 import { useRecipes, RecipeDemandContext } from '@/hooks/useRecipes';
+import { smsHref } from '@/lib/device';
 import { computeRecipeDemand, finalOrderQty, fmtQty } from '@/lib/recipes';
 
 import { useCategories } from '@/hooks/useCategories';
@@ -72,7 +73,7 @@ function CategoryOrderList({ category }: { category: Category }) {
 
     if (supplier.contactMethod === 'sms' && supplier.phone) {
       const body = template.bodyTemplate.replace('{datum}', datum).replace('{artikli}', artikliText);
-      window.location.href = `sms:${supplier.phone}?body=${encodeURIComponent(body)}`;
+      window.location.href = smsHref(supplier.phone, body);
     } else if (supplier.email) {
       const subject = encodeURIComponent(template.subjectTemplate.replace('{datum}', datum));
       const body = encodeURIComponent(template.bodyTemplate.replace('{datum}', datum).replace('{artikli}', artikliText));
@@ -134,7 +135,7 @@ const Index = () => {
 
   if (view === 'settings') {
     return (
-      <div className="max-w-lg mx-auto min-h-screen bg-background">
+      <div className="max-w-lg mx-auto min-h-dvh bg-background">
         <SettingsView
           suppliers={allSuppliers}
           getTemplate={getTemplate}
@@ -157,7 +158,7 @@ const Index = () => {
   const pendingRemoveLabel = categories.find(c => c.value === pendingRemove)?.label ?? '';
 
   return (
-    <div className="max-w-lg mx-auto min-h-screen bg-background">
+    <div className="max-w-lg mx-auto min-h-dvh bg-background">
       {/* Non-sticky title — scrolls away */}
       <div className="px-4 pt-4 pb-2 flex items-center gap-2">
         <ShoppingCart className="w-5 h-5 text-primary" />
@@ -167,7 +168,7 @@ const Index = () => {
       <CategoryOrderList key={activeCategory} category={activeCategory} />
 
       {/* Floating bottom bar: categories + add/remove + templates icon */}
-      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg z-30 bg-background/95 backdrop-blur-sm border-t border-border">
+      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg z-30 bg-background/95 backdrop-blur-sm border-t border-border pb-[var(--safe-bottom)] pl-[var(--safe-left)] pr-[var(--safe-right)]">
         <div className="px-3 py-2 flex items-center gap-2">
           <div className="flex-1 overflow-x-auto">
             <div className="flex gap-1 min-w-max items-center">
