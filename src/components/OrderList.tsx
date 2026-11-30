@@ -485,8 +485,8 @@ function SortableArticleCard({
           >
             <GripVertical className="w-4 h-4" />
           </button>
-          <button className="text-left hover:underline decoration-dashed underline-offset-2 cursor-pointer min-w-0 truncate" onClick={onEdit}>
-            <span className="font-medium text-sm">{article.name}</span>
+          <button className={`text-left hover:underline decoration-dashed underline-offset-2 cursor-pointer min-w-0 ${isCollapsed ? 'truncate' : 'break-words'}`} onClick={onEdit}>
+            <span className="font-medium text-sm leading-snug">{article.name}</span>
           </button>
 
           {!isCollapsed && (

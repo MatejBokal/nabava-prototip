@@ -3,11 +3,13 @@ import { useSuppliers, useArticles, useOrders, useEmailTemplates, useStorageType
 import { flushAllPending } from '@/hooks/useDebouncedUpdate';
 import { useMemo } from 'react';
 import { useRecipes, RecipeDemandContext } from '@/hooks/useRecipes';
-import { smsHref } from '@/lib/device';
+import { isIOS, smsHref } from '@/lib/device';
 import { computeRecipeDemand, finalOrderQty, fmtQty } from '@/lib/recipes';
 
 import { useCategories } from '@/hooks/useCategories';
 import { OrderList } from '@/components/OrderList';
+import { MailAppSheet } from '@/components/MailAppSheet';
+import { MailMessage, mailLink } from '@/lib/mailLinks';
 import { SettingsView } from '@/components/SettingsView';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,6 +33,7 @@ function CategoryOrderList({ category }: { category: Category }) {
   const { orders, getOrder, hasOrderEntry, getOrderLatest, hasOrderEntryLatest, updateOrder, clearOrders, flushOrderWrites } = useOrders();
   const { getTemplate } = useEmailTemplates();
   const [sentSuppliers, setSentSuppliers] = useState<Set<string>>(new Set());
+  const [mailToSend, setMailToSend] = useState<MailMessage | null>(null);
   const { recipes, exclusions, articles: allArticles, toggleExclusion, clearExclusions } = useRecipes();
   const demand = useMemo(() => {
     const q = new Map(orders.map(o => [o.articleId, o.manualOrderQty ?? 0]));
@@ -75,9 +78,14 @@ function CategoryOrderList({ category }: { category: Category }) {
       const body = template.bodyTemplate.replace('{datum}', datum).replace('{artikli}', artikliText);
       window.location.href = smsHref(supplier.phone, body);
     } else if (supplier.email) {
-      const subject = encodeURIComponent(template.subjectTemplate.replace('{datum}', datum));
-      const body = encodeURIComponent(template.bodyTemplate.replace('{datum}', datum).replace('{artikli}', artikliText));
-      window.location.href = `mailto:${supplier.email}?subject=${subject}&body=${body}`;
+      const message: MailMessage = {
+        to: supplier.email,
+        subject: template.subjectTemplate.replace('{datum}', datum),
+        body: template.bodyTemplate.replace('{datum}', datum).replace('{artikli}', artikliText),
+      };
+      // iPhone: let the user tap the mail app they use (see MailAppSheet)
+      if (isIOS()) setMailToSend(message);
+      else window.location.href = mailLink('default', message);
     }
   };
 
@@ -114,6 +122,7 @@ function CategoryOrderList({ category }: { category: Category }) {
       sentSuppliers={sentSuppliers}
       onMarkSent={(id) => setSentSuppliers(prev => new Set(prev).add(id))}
     />
+    <MailAppSheet message={mailToSend} onClose={() => setMailToSend(null)} />
     </RecipeDemandContext.Provider>
   );
 }
