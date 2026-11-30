@@ -20,7 +20,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Nalaganje...</div>;
+    return <div className="min-h-dvh flex items-center justify-center text-muted-foreground">Nalaganje...</div>;
   }
   if (!session) return <Navigate to="/auth" replace />;
   return <>{children}</>;

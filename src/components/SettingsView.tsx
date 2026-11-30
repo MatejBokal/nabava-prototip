@@ -24,8 +24,8 @@ export function SettingsView({
   const globalTemplate = getTemplate(null);
 
   return (
-    <div className="pb-8">
-      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur-sm px-4 pt-4 pb-3 border-b border-border">
+    <div className="pb-[calc(2rem+var(--safe-bottom))]">
+      <div className="sticky top-[var(--safe-top)] z-10 bg-background/95 backdrop-blur-sm px-4 pt-4 pb-3 border-b border-border">
         <Button variant="ghost" size="sm" onClick={onBack} className="gap-1 -ml-2 mb-2">
           <ChevronLeft className="w-4 h-4" /> Nazaj
         </Button>

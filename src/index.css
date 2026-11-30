@@ -109,3 +109,33 @@
     font-family: 'DM Sans', sans-serif;
   }
 }
+
+/* Phones: keep content clear of the notch, status bar and home indicator */
+@layer base {
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+  }
+  body {
+    padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  }
+  /* Sticky headers stop below the status bar; this hides rows scrolling behind it */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: var(--safe-top);
+    background: hsl(var(--background));
+    z-index: 40;
+  }
+  /* No double-tap zoom when tapping buttons and fields quickly */
+  button, a, input, textarea, select, label, [role="button"] {
+    touch-action: manipulation;
+  }
+}
+
+[data-sonner-toaster][data-y-position="bottom"] {
+  margin-bottom: var(--safe-bottom);
+}
