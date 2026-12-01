@@ -2,7 +2,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Supplier, Article, OrderEntry, EmailTemplate, Category, StorageTypeEntry } from '@/types/nabavni';
 import type { RecipeLine } from '@/lib/recipes';
-import type { SalesRecipe, Packaging } from '@/lib/salesImport';
 
 export const keys = {
   suppliers: ['suppliers'] as const,
@@ -11,11 +10,11 @@ export const keys = {
   emailTemplates: ['email_templates'] as const,
   storageTypes: ['storage_types'] as const,
   recipes: ['recipes'] as const,
-  salesRecipes: ['sales_recipes'] as const,
+  hiddenStorages: ['user_hidden_storages'] as const,
 };
 
 export interface RecipesData { recipes: RecipeLine[]; exclusions: string[] }
-export interface SalesRecipesData { recipes: SalesRecipe[]; packagings: Packaging[] }
+export interface HiddenStorage { userId: string; storageId: string }
 
 function ok<T>({ data, error }: { data: T | null; error: { message: string } | null }): T {
   if (error) throw new Error(error.message);
@@ -87,15 +86,8 @@ export async function fetchRecipes(): Promise<RecipesData> {
   };
 }
 
-export async function fetchSalesRecipes(): Promise<SalesRecipesData> {
-  const [r, p] = await Promise.all([
-    supabase.from('sales_recipes').select('*').order('sales_name').order('created_at'),
-    supabase.from('article_packagings').select('*'),
-  ]);
-  return {
-    recipes: ok(r).map(x => ({
-      id: x.id, salesName: x.sales_name, articleId: x.article_id, factor: Number(x.factor), unit: x.unit,
-    })),
-    packagings: ok(p).map(x => ({ articleId: x.article_id, packageSize: Number(x.package_size), unit: x.unit })),
-  };
+/** Only the logged-in user's rows; the database does not return anyone else's. */
+export async function fetchHiddenStorages(): Promise<HiddenStorage[]> {
+  const rows = ok(await supabase.from('user_hidden_storages').select('user_id, storage_id'));
+  return rows.map(r => ({ userId: r.user_id, storageId: r.storage_id }));
 }

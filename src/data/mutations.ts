@@ -8,10 +8,9 @@ import { supabase } from '@/integrations/supabase/client';
 import type { TablesUpdate } from '@/integrations/supabase/types';
 import type { Supplier, Article, OrderEntry, EmailTemplate, StorageTypeEntry } from '@/types/nabavni';
 import type { RecipeLine } from '@/lib/recipes';
-import type { SalesRecipe, Packaging } from '@/lib/salesImport';
 import { defineMutation } from './sync';
 import { check, ensureSession } from './errors';
-import { keys, type RecipesData, type SalesRecipesData } from './tables';
+import { keys, type HiddenStorage, type RecipesData } from './tables';
 
 const ALL_ROWS = '00000000-0000-0000-0000-000000000000';
 
@@ -128,7 +127,7 @@ export const deleteArticle = defineMutation<{ id: string }>({
     { key: keys.articles, fn: (list: Article[], { id }) => removeById(list, id) },
     { key: keys.orders, fn: (list: OrderEntry[], { id }) => list.filter(o => o.articleId !== id) },
   ],
-  invalidate: [keys.recipes, keys.salesRecipes],
+  invalidate: [keys.recipes],
 });
 
 export const reorderArticles = defineMutation<{ orderedIds: string[] }>({
@@ -273,58 +272,19 @@ export const clearExclusions = defineMutation<Record<string, never>>({
   apply: [{ key: keys.recipes, fn: (d: RecipesData) => ({ ...d, exclusions: [] }) }],
 });
 
-// --- sales recipes and packagings --------------------------------------------------------------
+// --- storages hidden by the user ----------------------------------------------------------------
 
-const patchSales = (fn: (r: SalesRecipe[]) => SalesRecipe[]) => (d: SalesRecipesData) => ({ ...d, recipes: fn(d.recipes) });
-const patchPackagings = (fn: (p: Packaging[]) => Packaging[]) => (d: SalesRecipesData) => ({ ...d, packagings: fn(d.packagings) });
-
-export const addSalesRecipe = defineMutation<SalesRecipe>({
-  name: 'salesRecipes.add',
-  run: r => write(() => supabase.from('sales_recipes').upsert({
-    id: r.id, sales_name: r.salesName, article_id: r.articleId, factor: r.factor, unit: r.unit,
-  })),
-  apply: [{ key: keys.salesRecipes, fn: (d: SalesRecipesData, r) => patchSales(list => upsertById(list, r))(d) }],
-});
-
-export const updateSalesRecipe = defineMutation<{ id: string; updates: Partial<Pick<SalesRecipe, 'factor' | 'unit'>> }>({
-  name: 'salesRecipes.update',
-  run: ({ id, updates }) => write(() => supabase.from('sales_recipes').update(updates).eq('id', id)),
-  apply: [{ key: keys.salesRecipes, fn: (d: SalesRecipesData, { id, updates }) => patchSales(list => patchById<SalesRecipe>(list, id, updates))(d) }],
-});
-
-export const renameSalesName = defineMutation<{ oldName: string; newName: string }>({
-  name: 'salesRecipes.rename',
-  run: ({ oldName, newName }) => write(() => supabase.from('sales_recipes').update({ sales_name: newName }).eq('sales_name', oldName)),
+/** Sets (not toggles) whether a user hides a storage, so replaying it is harmless. */
+export const setStorageHidden = defineMutation<HiddenStorage & { hidden: boolean }>({
+  name: 'hiddenStorages.set',
+  run: ({ userId, storageId, hidden }) => write(() => hidden
+    ? supabase.from('user_hidden_storages').upsert({ user_id: userId, storage_id: storageId })
+    : supabase.from('user_hidden_storages').delete().eq('user_id', userId).eq('storage_id', storageId)),
   apply: [{
-    key: keys.salesRecipes,
-    fn: (d: SalesRecipesData, { oldName, newName }) =>
-      patchSales(list => list.map(r => (r.salesName === oldName ? { ...r, salesName: newName } : r)))(d),
+    key: keys.hiddenStorages,
+    fn: (list: HiddenStorage[], { userId, storageId, hidden }) => {
+      const rest = list.filter(h => h.userId !== userId || h.storageId !== storageId);
+      return hidden ? [...rest, { userId, storageId }] : rest;
+    },
   }],
-});
-
-export const deleteSalesRecipe = defineMutation<{ id: string }>({
-  name: 'salesRecipes.delete',
-  run: ({ id }) => write(() => supabase.from('sales_recipes').delete().eq('id', id)),
-  apply: [{ key: keys.salesRecipes, fn: (d: SalesRecipesData, { id }) => patchSales(list => removeById(list, id))(d) }],
-});
-
-export const deleteSalesName = defineMutation<{ salesName: string }>({
-  name: 'salesRecipes.deleteName',
-  run: ({ salesName }) => write(() => supabase.from('sales_recipes').delete().eq('sales_name', salesName)),
-  apply: [{ key: keys.salesRecipes, fn: (d: SalesRecipesData, { salesName }) => patchSales(list => list.filter(r => r.salesName !== salesName))(d) }],
-});
-
-export const setPackaging = defineMutation<Packaging>({
-  name: 'packagings.set',
-  run: p => write(() => supabase.from('article_packagings').upsert({ article_id: p.articleId, package_size: p.packageSize, unit: p.unit })),
-  apply: [{
-    key: keys.salesRecipes,
-    fn: (d: SalesRecipesData, p) => patchPackagings(list => [...list.filter(x => x.articleId !== p.articleId), p])(d),
-  }],
-});
-
-export const deletePackaging = defineMutation<{ articleId: string }>({
-  name: 'packagings.delete',
-  run: ({ articleId }) => write(() => supabase.from('article_packagings').delete().eq('article_id', articleId)),
-  apply: [{ key: keys.salesRecipes, fn: (d: SalesRecipesData, { articleId }) => patchPackagings(list => list.filter(x => x.articleId !== articleId))(d) }],
 });

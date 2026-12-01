@@ -11,8 +11,6 @@ const TABLES: Record<string, readonly string[]> = {
   storage_types: keys.storageTypes,
   article_recipes: keys.recipes,
   recipe_exclusions: keys.recipes,
-  sales_recipes: keys.salesRecipes,
-  article_packagings: keys.salesRecipes,
 };
 
 let started = false;

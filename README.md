@@ -4,7 +4,7 @@ A simple, mobile-first purchase list. It holds the articles and their suppliers,
 
 - Enter the current stock and the app calculates how much to order, or type the order quantity directly.
 - Each article is assigned to a supplier. Orders are sent per supplier: the app opens a prepared email in the user's mail app (Outlook), and the user presses send.
-- Sales can be imported to drive ordering, and recipes are read from a Google Sheet (see [docs/plans](docs/plans) for the history of how features were planned).
+- Articles can have ingredients (recipes): ordering such an article adds the needed ingredients to the order. Each user chooses which storages to hide from their own list.
 
 ## Stack
 

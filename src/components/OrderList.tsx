@@ -2,11 +2,10 @@ import { useState, useRef, useLayoutEffect, useEffect, useMemo } from 'react';
 import { Article, Supplier, OrderEntry, StorageType, StorageTypeEntry } from '@/types/nabavni';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Mail, MessageSquare, Package, GripVertical, Plus, RotateCcw, Trash2, Pencil, X, Zap, FileUp, ChevronDown, ChevronUp, Check, Eye, EyeOff, ChevronLeft, ChevronRight, ArrowLeftRight } from 'lucide-react';
+import { Mail, MessageSquare, Package, GripVertical, Plus, RotateCcw, Trash2, Pencil, X, ChevronDown, ChevronUp, Check, Eye, EyeOff, ChevronLeft, ChevronRight, ArrowLeftRight } from 'lucide-react';
 import { DebouncedInput } from '@/components/DebouncedInput';
 import { StockCalcInput } from '@/components/StockCalcInput';
-import { QuickEntry } from '@/components/QuickEntry';
-import { ImportSalesDialog } from '@/components/ImportSalesDialog';
+import { useHiddenStorages } from '@/hooks/useHiddenStorages';
 import { matchesQuery } from '@/lib/utils';
 import { useRecipes, useRecipeDemand } from '@/hooks/useRecipes';
 import { fmtQty } from '@/lib/recipes';
@@ -660,8 +659,6 @@ export function OrderList({
     if (typeof window === 'undefined') return '';
     return localStorage.getItem(`nabavni-search-${category}`) || '';
   });
-  const [quickEntryOpen, setQuickEntryOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
   useEffect(() => {
     try { localStorage.setItem(`nabavni-search-${category}`, filter); } catch { /* ignore */ }
   }, [filter, category]);
@@ -707,17 +704,7 @@ export function OrderList({
     return m;
   }, [suppliers]);
 
-  const [hiddenStorages, setHiddenStorages] = useState<Set<string>>(() => {
-    try { return new Set(JSON.parse(localStorage.getItem(`nabavni-hidden-st-${category}`) || '[]')); } catch { return new Set(); }
-  });
-  const toggleStorageHidden = (id: string) => {
-    setHiddenStorages(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      try { localStorage.setItem(`nabavni-hidden-st-${category}`, JSON.stringify([...next])); } catch { /* ignore */ }
-      return next;
-    });
-  };
+  const { hidden: hiddenStorages } = useHiddenStorages();
   const [storageOrderMode, setStorageOrderMode] = useState(false);
   const sortedStorageTypes = [...storageTypes].sort((a, b) => a.sortOrder - b.sortOrder);
   const moveStorage = (i: number, dir: number) => {
@@ -925,33 +912,8 @@ export function OrderList({
     supplierRefs.current[supplierId]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  // Items for quick entry — follow the currently visible order
-  const quickEntryItems = useMemo(() => {
-    const list: { article: Article; storageLabel: string; supplierLabel: string }[] = [];
-    const push = (a: Article) => list.push({
-      article: a,
-      storageLabel: storageTypes.find(t => t.name.toLowerCase() === (a.storageType || '').toLowerCase())?.name || 'Ostalo',
-      supplierLabel: supplierNameById[a.supplierId] || 'Brez dobavitelja',
-    });
-    if (viewMode === 'storage') {
-      storageKeys.forEach(key => (groupedByStorage[key] || []).forEach(push));
-    } else {
-      supplierKeys.forEach(sid => (grouped[sid] || []).forEach(push));
-    }
-    return list;
-  }, [viewMode, storageKeys, groupedByStorage, supplierKeys, grouped, supplierNameById, storageTypes]);
-
   return (
     <div className="min-h-dvh pb-[calc(7rem+var(--safe-bottom))]" style={{ '--hdr': `calc(${headerH}px + var(--sticky-top))` } as React.CSSProperties}>
-      {quickEntryOpen && (
-        <QuickEntry
-          items={quickEntryItems}
-          storageTypes={storageTypes}
-          getOrder={getOrder}
-          updateOrder={updateOrder}
-          onClose={() => setQuickEntryOpen(false)}
-        />
-      )}
       {/* Sticky header */}
       <div ref={headerRef} className="sticky top-[var(--sticky-top)] z-20 bg-background border-b border-border">
         <div className="px-3 pt-2 pb-1.5 flex gap-2">
@@ -964,14 +926,6 @@ export function OrderList({
               </button>
             )}
           </div>
-          <Button size="icon" variant="outline" className="shrink-0" title="Uvozi prodajo"
-            onClick={() => setImportOpen(true)}>
-            <FileUp className="w-4 h-4" />
-          </Button>
-          <Button size="icon" className="shrink-0" title="Hitri vnos"
-            onClick={() => setQuickEntryOpen(true)} disabled={quickEntryItems.length === 0}>
-            <Zap className="w-4 h-4" />
-          </Button>
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button size="icon" className="shrink-0 bg-green-600 hover:bg-green-700 text-white" title="Nova nabava">
@@ -1217,12 +1171,6 @@ export function OrderList({
         onOpenChange={setAddingSupplier}
         addSupplier={addSupplier}
         nextSortOrder={suppliers.length}
-      />
-      <ImportSalesDialog
-        open={importOpen}
-        onOpenChange={setImportOpen}
-        articles={articles}
-        updateOrder={updateOrder}
       />
     </div>
   );
