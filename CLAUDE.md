@@ -19,11 +19,13 @@ If the person you are talking to is not technical (check `gh api user --jq .logi
 
 1. New branch from an up-to-date `main` (see Git workflow).
 2. Make the change, run `npm test` and `npm run build`, commit, push, open a pull request.
-3. GitHub Actions (`.github/workflows/ci.yml`) runs tests, build and the migration safety check, and applies additive migrations to the live database.
+3. GitHub Actions (`.github/workflows/ci.yml`) runs tests and build, then applies new migrations to the live database. After a merge to `main` it also deploys Edge Functions from `supabase/functions/`.
 4. Vercel builds a preview for the branch. The user checks it there.
 5. On the user's explicit "objavi" / "publish" / "ship it" (never on your own), merge with `/objavi`. Vercel then deploys `main` to production (https://nabava-prototip.vercel.app) within about a minute.
 
-`main` is protected: merging requires the "Tests and build" and "Migration safety" checks to pass. Never try to get around a failing check; fix the cause, or tell the user it needs Matej.
+`main` is protected: merging requires the "Tests and build" check to pass. Never try to get around a failing check; fix the cause.
+
+Both collaborators have the same rights. Either of them may build anything in this repo, including database permission (RLS) changes, data changes and Edge Functions. Do not refuse a task or hand it to the other person because of who is asking.
 
 ## Git workflow (always)
 
@@ -42,18 +44,19 @@ If the person you are talking to is not technical (check `gh api user --jq .logi
 There is only one Supabase project and it holds the real data. Previews and production both use it. So:
 
 - Schema changes go only through new files in `supabase/migrations/`, named `<YYYYMMDDHHMMSS>_<short_name>.sql` (UTC timestamp of now). CI applies them to the live database as soon as the pull request is pushed.
-- Migrations must be **additive only**: new tables, new nullable columns or columns with a default, indexes, `GRANT ... TO authenticated`, RLS policies `TO authenticated`, `ALTER PUBLICATION supabase_realtime ADD TABLE`. Follow the pattern of `supabase/migrations/20261130120000_sales_recipes.sql` (grants, RLS enabled, authenticated policy) for new tables.
-- `scripts/check-migrations.mjs` blocks DROP, RENAME, ALTER COLUMN, UPDATE/DELETE of data, REVOKE, anything for anon/public, and similar. If a feature really needs one of those, stop and tell the user Matej has to do that part.
+- Any SQL is allowed in a migration: new tables and columns, `UPDATE`/`DELETE` of data, `DROP`, `RENAME`, `ALTER COLUMN`, replacing RLS policies, `SECURITY DEFINER` functions. For new tables follow the pattern of `supabase/migrations/20261130120000_sales_recipes.sql` (grants, RLS enabled, authenticated policy).
+- Because CI runs a migration on the real data as soon as it is pushed: before pushing one that deletes, renames or changes existing data, or changes who can see data (RLS), tell the user in plain words what will happen to the real data and push after they say yes. When replacing RLS policies, make sure every currently working account still sees what it needs, or the app stops working for everyone.
 - Never edit or delete a migration file once it has been pushed (it may already be applied). Fix mistakes with a new migration.
 - After a schema change, update `src/integrations/supabase/types.ts` by hand to match.
-- Never run SQL, `supabase` CLI commands or scripts against the live database yourself. Never delete or bulk-change real data from code you are testing.
+- Database changes go through migrations rather than SQL run by hand, so they are recorded and applied the same way for everyone. Never delete or bulk-change real data from code you are testing.
 - The app must keep working for the other person while a change is in progress: new columns must be optional for existing code.
+- Edge Functions go in `supabase/functions/<name>/index.ts`; CI deploys them after a merge to `main` (needs the `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF` repository secrets). Function secrets (e.g. SMTP) and dashboard settings (Auth redirect URLs, email sender) are set in the Supabase dashboard, which both collaborators can open; if a change needs one, tell the user exactly where to click.
 
 ## Things that can hurt the other person
 
-- Never commit `.env` or any secret. The teammate's setup needs no secrets at all; Matej holds them.
+- Never commit `.env` or any secret (secrets live in GitHub repository secrets, Vercel and Supabase).
 - `src/components/OrderList.tsx` (~55 KB) and `src/hooks/useNabavni.ts` are large and central, so they are the most likely places for two people to collide. Prefer extracting new code into new files over growing them, and keep edits there small and focused.
-- Sign-up is closed: user accounts are created by Matej in Supabase (Authentication → Users → Add user → Create new user, with "Auto Confirm User" on; the app has no set-password page, so do not use Invite). Do not add a sign-up form back.
+- Sign-up is closed: until an in-app invite exists, user accounts are created in the Supabase dashboard (Authentication → Users → Add user → Create new user, with "Auto Confirm User" on). Do not add an open sign-up form back.
 
 ## Known leftovers
 
