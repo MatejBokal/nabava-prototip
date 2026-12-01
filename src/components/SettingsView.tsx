@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { StorageSettings } from './StorageSettings';
 import { SalesRecipeSettings } from './SalesRecipeSettings';
 import { supabase } from '@/integrations/supabase/client';
+import { pendingWriteCount } from '@/data/sync';
 
 interface SettingsViewProps {
   suppliers: Supplier[];
@@ -22,6 +23,16 @@ export function SettingsView({
   suppliers, getTemplate, upsertTemplate, deleteTemplate, onBack,
 }: SettingsViewProps) {
   const globalTemplate = getTemplate(null);
+
+  const handleSignOut = () => {
+    // Changes still waiting for signal are kept on the device and saved after the next login,
+    // but warn, because until then nobody else sees them.
+    const waiting = pendingWriteCount();
+    if (waiting > 0 && !window.confirm(
+      `${waiting} sprememb še ni shranjenih (ni povezave). Ostanejo na tej napravi in se shranijo po naslednji prijavi. Se vseeno odjavim?`,
+    )) return;
+    supabase.auth.signOut();
+  };
 
   return (
     <div className="pb-[calc(2rem+var(--safe-bottom))]">
@@ -85,7 +96,7 @@ export function SettingsView({
 
         <Separator />
 
-        <Button variant="outline" size="sm" onClick={() => supabase.auth.signOut()} className="gap-2">
+        <Button variant="outline" size="sm" onClick={handleSignOut} className="gap-2">
           <LogOut className="w-4 h-4" /> Odjava
         </Button>
       </div>
