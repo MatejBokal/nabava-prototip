@@ -14,6 +14,177 @@ export type Database = {
   }
   public: {
     Tables: {
+      organizations: {
+        Row: {
+          id: string
+          name: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      departments: {
+        Row: {
+          id: string
+          organization_id: string
+          name: string
+          sort_order: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          name: string
+          sort_order?: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          name?: string
+          sort_order?: number
+          created_at?: string
+        }
+        Relationships: []
+      }
+      organization_members: {
+        Row: {
+          organization_id: string
+          user_id: string
+          role: string
+          department_id: string | null
+          actions: string[]
+          created_at: string
+        }
+        Insert: {
+          organization_id: string
+          user_id: string
+          role?: string
+          department_id?: string | null
+          actions?: string[]
+          created_at?: string
+        }
+        Update: {
+          organization_id?: string
+          user_id?: string
+          role?: string
+          department_id?: string | null
+          actions?: string[]
+          created_at?: string
+        }
+        Relationships: []
+      }
+      categories: {
+        Row: {
+          id: string
+          organization_id: string
+          value: string
+          label: string
+          sort_order: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          value: string
+          label: string
+          sort_order?: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          value?: string
+          label?: string
+          sort_order?: number
+          created_at?: string
+        }
+        Relationships: []
+      }
+      member_categories: {
+        Row: {
+          organization_id: string
+          user_id: string
+          category_id: string
+        }
+        Insert: {
+          organization_id: string
+          user_id: string
+          category_id: string
+        }
+        Update: {
+          organization_id?: string
+          user_id?: string
+          category_id?: string
+        }
+        Relationships: []
+      }
+      member_storages: {
+        Row: {
+          organization_id: string
+          user_id: string
+          storage_id: string
+        }
+        Insert: {
+          organization_id: string
+          user_id: string
+          storage_id: string
+        }
+        Update: {
+          organization_id?: string
+          user_id?: string
+          storage_id?: string
+        }
+        Relationships: []
+      }
+      department_requests: {
+        Row: {
+          id: string
+          organization_id: string
+          department_id: string
+          article_id: string
+          quantity: number
+          status: string
+          created_by: string | null
+          submitted_at: string | null
+          ordered_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          department_id: string
+          article_id: string
+          quantity: number
+          status?: string
+          created_by?: string | null
+          submitted_at?: string | null
+          ordered_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          department_id?: string
+          article_id?: string
+          quantity?: number
+          status?: string
+          created_by?: string | null
+          submitted_at?: string | null
+          ordered_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
       user_hidden_storages: {
         Row: {
           created_at: string
@@ -34,18 +205,21 @@ export type Database = {
       }
       article_packagings: {
         Row: {
+          organization_id: string
           article_id: string
           created_at: string
           package_size: number
           unit: string
         }
         Insert: {
+          organization_id?: string
           article_id: string
           created_at?: string
           package_size?: number
           unit?: string
         }
         Update: {
+          organization_id?: string
           article_id?: string
           created_at?: string
           package_size?: number
@@ -63,6 +237,7 @@ export type Database = {
       }
       sales_recipes: {
         Row: {
+          organization_id: string
           article_id: string
           created_at: string
           factor: number
@@ -71,6 +246,7 @@ export type Database = {
           unit: string
         }
         Insert: {
+          organization_id?: string
           article_id: string
           created_at?: string
           factor?: number
@@ -79,6 +255,7 @@ export type Database = {
           unit?: string
         }
         Update: {
+          organization_id?: string
           article_id?: string
           created_at?: string
           factor?: number
@@ -98,6 +275,7 @@ export type Database = {
       }
       article_recipes: {
         Row: {
+          organization_id: string
           created_at: string
           id: string
           ingredient_article_id: string
@@ -105,6 +283,7 @@ export type Database = {
           quantity: number
         }
         Insert: {
+          organization_id?: string
           created_at?: string
           id?: string
           ingredient_article_id: string
@@ -112,6 +291,7 @@ export type Database = {
           quantity?: number
         }
         Update: {
+          organization_id?: string
           created_at?: string
           id?: string
           ingredient_article_id?: string
@@ -137,6 +317,8 @@ export type Database = {
       }
       articles: {
         Row: {
+          organization_id: string
+          storage_id: string | null
           category: string
           created_at: string
           id: string
@@ -151,6 +333,8 @@ export type Database = {
           unit: string
         }
         Insert: {
+          organization_id?: string
+          storage_id?: string | null
           category?: string
           created_at?: string
           id?: string
@@ -165,6 +349,8 @@ export type Database = {
           unit?: string
         }
         Update: {
+          organization_id?: string
+          storage_id?: string | null
           category?: string
           created_at?: string
           id?: string
@@ -190,6 +376,7 @@ export type Database = {
       }
       email_templates: {
         Row: {
+          organization_id: string
           body_template: string
           created_at: string
           id: string
@@ -197,6 +384,7 @@ export type Database = {
           supplier_id: string | null
         }
         Insert: {
+          organization_id?: string
           body_template?: string
           created_at?: string
           id?: string
@@ -204,6 +392,7 @@ export type Database = {
           supplier_id?: string | null
         }
         Update: {
+          organization_id?: string
           body_template?: string
           created_at?: string
           id?: string
@@ -222,6 +411,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          organization_id: string
           article_id: string
           created_at: string
           current_stock: number
@@ -229,6 +419,7 @@ export type Database = {
           manual_order_qty: number | null
         }
         Insert: {
+          organization_id?: string
           article_id: string
           created_at?: string
           current_stock?: number
@@ -236,6 +427,7 @@ export type Database = {
           manual_order_qty?: number | null
         }
         Update: {
+          organization_id?: string
           article_id?: string
           created_at?: string
           current_stock?: number
@@ -254,14 +446,17 @@ export type Database = {
       }
       recipe_exclusions: {
         Row: {
+          organization_id: string
           article_id: string
           created_at: string
         }
         Insert: {
+          organization_id?: string
           article_id: string
           created_at?: string
         }
         Update: {
+          organization_id?: string
           article_id?: string
           created_at?: string
         }
@@ -277,6 +472,7 @@ export type Database = {
       }
       storage_types: {
         Row: {
+          organization_id: string
           category: string
           color_hue: number
           created_at: string
@@ -285,6 +481,7 @@ export type Database = {
           sort_order: number
         }
         Insert: {
+          organization_id?: string
           category?: string
           color_hue?: number
           created_at?: string
@@ -293,6 +490,7 @@ export type Database = {
           sort_order?: number
         }
         Update: {
+          organization_id?: string
           category?: string
           color_hue?: number
           created_at?: string
@@ -304,6 +502,7 @@ export type Database = {
       }
       suppliers: {
         Row: {
+          organization_id: string
           category: string
           contact_method: string
           created_at: string
@@ -314,6 +513,7 @@ export type Database = {
           sort_order: number
         }
         Insert: {
+          organization_id?: string
           category?: string
           contact_method?: string
           created_at?: string
@@ -324,6 +524,7 @@ export type Database = {
           sort_order?: number
         }
         Update: {
+          organization_id?: string
           category?: string
           contact_method?: string
           created_at?: string

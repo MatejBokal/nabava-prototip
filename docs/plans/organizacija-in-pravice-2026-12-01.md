@@ -1,4 +1,4 @@
-# Organizacija, admini, vabila in pravice (načrt z odločitvami, še ni zgrajeno)
+# Organizacija, admini, vabila in pravice (načrt z odločitvami, 1. korak zgrajen)
 
 Spodaj je, kaj želimo, kaj v bazi danes to preprečuje, v kakšnem vrstnem redu gradimo in kaj je že odločeno.
 
@@ -54,15 +54,23 @@ Od 1. 12. 2026 jih lahko naredi kdorkoli od naju (glej `CLAUDE.md`), migracije z
 3. Povabila in stran za geslo.
 4. Zamenjava pravil v bazi. **Pred tem Jaka obvesti Mateja, da naredi varnostno kopijo baze** (samo Matej ima geslo za bazo). Pred zamenjavo še preizkus s testnim računom, ki vidi samo eno skladišče. Povabila novim ljudem šele po tem koraku.
 
+### Opombe po 1. koraku (za 2. korak in naprej)
+
+- Nove tabele so za aplikacijo zaenkrat samo za branje. Pravila za pisanje pridejo z zasloni v 2. koraku, vključno z zaščito, da organizacija ne ostane brez admina.
+- Račun, ustvarjen po 1. koraku v nadzorni plošči Supabase, ni član nobene organizacije. Dokler ni zaslona za člane, ga je treba dodati z migracijo, sicer po 4. koraku ne vidi ničesar.
+- `organization_id` ima začasno privzeto vrednost (prva organizacija), da sedanja aplikacija deluje. Odstrani jo, ko aplikacija pošilja svojo, **pred drugo organizacijo**.
+- `categories` vsebuje Hrano, Pijačo, Embalažo in področja, ki jih podatki že uporabljajo. Aplikacija področja še bere z naprave, imena dodatnih področij preverita v 2. koraku.
+- `articles.storage_id` vzdržuje baza. Preimenovanje skladišča danes artikle v prikazu premakne v »Ostalo« (aplikacija povezuje po imenu); v 2. koraku naj aplikacija bere `storage_id`.
+
 ## Odločitve
 
 | Vprašanje | Odločitev | Stanje |
 |---|---|---|
 | Prvi admini | Matej in Jaka (oba obstoječa računa). | odločeno (Matej) |
 | Ali račun lahko pripada več organizacijam? | **Da, več organizacijam.** Izbira organizacije se prikaže samo, če račun pripada več organizacijam (po prijavi, in kasneje za menjavo); kdor je v eni sami, izbire ne vidi in dela kar v njej. Pravila v bazi preverjajo članstvo v organizaciji vrstice. | odločeno (Matej) |
-| Ali oddelek pritisne »Oddaj«, ali nabavnik vidi vnose sproti? | »Oddaj«, da nabavnik ne naroči napol vnesenega seznama. | **Jaka potrdi** |
+| Ali oddelek pritisne »Oddaj«, ali nabavnik vidi vnose sproti? | »Oddaj«, da nabavnik ne naroči napol vnesenega seznama. Nabavnik dobi potrebe šele po »Oddaj«. | odločeno (Jaka) |
 | Ali sme oddelek popraviti že oddano? | Da, dokler nabavnik ne naroči. | odločeno (Matej) |
-| Ali se potrebe oddelka ob »Nova nabava« pobrišejo? | Samo že naročene. | **Jaka potrdi** |
-| Ali ima kak polizdelek v sestavinah drug polizdelek? (Danes se sestavine razčlenijo samo eno raven; če da, je treba računati po več ravneh.) | – | **Jaka odgovori** |
+| Ali se potrebe oddelka ob »Nova nabava« pobrišejo? | Samo že naročene. | odločeno (Jaka) |
+| Ali ima kak polizdelek v sestavinah drug polizdelek? (Danes se sestavine razčlenijo samo eno raven; če da, je treba računati po več ravneh.) | Da. Surovine se računajo skozi vse ravni, z zaščito pred krogom (A vsebuje B, B vsebuje A). | odločeno (Jaka) |
 
 Claude: preden začneš graditi del, ki je odvisen od vrstice z oznako »Jaka potrdi« ali »Jaka odgovori«, vprašaj Jaka in odgovor zapiši v to tabelo.
