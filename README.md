@@ -27,7 +27,7 @@ Other scripts: `npm run lint`, `npm test`, `npm run build`.
 GitHub is the only place this project lives, and [Claude Code](https://claude.com/claude-code) is how it gets developed. There are two collaborators, working at the same time, so:
 
 - Nobody commits directly to `main`. Every change is made on its own branch and arrives through a pull request; `main` is protected.
-- GitHub Actions runs tests, build and a migration safety check on every pull request, and applies additive database migrations to Supabase ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
+- GitHub Actions runs tests and build on every pull request, applies new database migrations to Supabase, and deploys Edge Functions after a merge ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
 - Vercel builds a preview for every pull request (against the live database) and deploys `main` to production.
 - Claude Code does the git work and follows [CLAUDE.md](CLAUDE.md). Project commands: `/nova` (start a change), `/predogled` (preview link), `/objavi` (merge and go live).
 - New collaborator setup: send them [docs/za-sodelavca/CLAUDE.md](docs/za-sodelavca/CLAUDE.md), see [docs/navodila-za-sodelavca.md](docs/navodila-za-sodelavca.md).

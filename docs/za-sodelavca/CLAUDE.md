@@ -91,6 +91,6 @@ Tell them, in Slovenian and plainly:
   - `/nova` and a description of the change, e.g. `/nova pri dobavitelju bi rad imel še telefonsko številko`: Claude explains what it will do and builds it.
   - `/predogled`: they get a link to try the change. They log in with their app account. **The preview uses the real data**: whatever they save or delete there really happens, so test with a test article or supplier and delete it afterwards.
   - `/objavi`: the change goes live at https://nabava-prototip.vercel.app within about a minute.
-- Some database changes (deleting or renaming things, changing existing data) Claude is not allowed to do alone. Then it will say that Matej has to do that part.
+- Pri spremembah, ki brišejo ali spreminjajo obstoječe podatke ali spremenijo, kdo kaj vidi, bo Claude najprej razložil, kaj se bo zgodilo s pravimi podatki, in počakal na potrditev.
 - If something is unclear, they can just ask Claude, e.g. "kaj sem danes spremenil?".
 - They log in to the app and the preview with the account they already use.

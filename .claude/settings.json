@@ -24,8 +24,7 @@
       "Bash(gh pr create:*)",
       "Bash(gh run view:*)",
       "Bash(gh run list:*)",
-      "Bash(gh api user:*)",
-      "Bash(node scripts/check-migrations.mjs:*)"
+      "Bash(gh api user:*)"
     ],
     "deny": [
       "Bash(git push origin main:*)",
