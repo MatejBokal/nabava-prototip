@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStorageTypes } from '@/hooks/useNabavni';
 import { useCategories } from '@/hooks/useCategories';
+import { useHiddenStorages } from '@/hooks/useHiddenStorages';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Eye, EyeOff, ChevronUp, ChevronDown, Trash2, Plus, Pencil } from 'lucide-react';
@@ -12,22 +13,13 @@ import { StorageTypeEntry } from '@/types/nabavni';
 
 function CategoryStorages({ category, label }: { category: string; label: string }) {
   const { storageTypes, addStorageType, deleteStorageType, renameStorageType, reorderStorageTypes } = useStorageTypes(category);
-  const key = `nabavni-hidden-st-${category}`;
-  const [hidden, setHidden] = useState<Set<string>>(() => {
-    try { return new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch { return new Set(); }
-  });
+  const { hidden, toggle } = useHiddenStorages();
   const [name, setName] = useState('');
   const [toDelete, setToDelete] = useState<StorageTypeEntry | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const sorted = [...storageTypes].sort((a, b) => a.sortOrder - b.sortOrder);
 
-  const toggle = (id: string) => setHidden(prev => {
-    const next = new Set(prev);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    try { localStorage.setItem(key, JSON.stringify([...next])); } catch { /* ignore */ }
-    return next;
-  });
   const move = (i: number, dir: number) => {
     const ids = sorted.map(t => t.id);
     const j = i + dir;
@@ -104,7 +96,7 @@ export function StorageSettings() {
   return (
     <div>
       <h3 className="text-sm font-semibold mb-1">Skladišča</h3>
-      <p className="text-xs text-muted-foreground mb-3">Tapni ime ali ikono svinčnika za preimenovanje. Vrstni red velja za vse. Skrita skladišča (oko) se skrijejo na tej napravi.</p>
+      <p className="text-xs text-muted-foreground mb-3">Tapni ime ali ikono svinčnika za preimenovanje. Vrstni red velja za vse. Skrita skladišča (oko) so skrita samo tebi, na vseh tvojih napravah, dokler jih spet ne prikažeš.</p>
       <div className="space-y-3">
         {categories.map(c => <CategoryStorages key={c.value} category={c.value} label={c.label} />)}
       </div>
