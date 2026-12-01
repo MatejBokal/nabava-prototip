@@ -59,7 +59,7 @@ Od 1. 12. 2026 jih lahko naredi kdorkoli od naju (glej `CLAUDE.md`), migracije z
 | Vprašanje | Odločitev | Stanje |
 |---|---|---|
 | Prvi admini | Matej in Jaka (oba obstoječa računa). | odločeno (Matej) |
-| Ali račun lahko pripada več organizacijam? | **Da, več organizacijam.** Aplikacija potrebuje izbiro trenutne organizacije, pravila v bazi pa preverjajo članstvo v organizaciji vrstice. | odločeno (Matej) |
+| Ali račun lahko pripada več organizacijam? | **Da, več organizacijam.** Izbira organizacije se prikaže samo, če račun pripada več organizacijam (po prijavi, in kasneje za menjavo); kdor je v eni sami, izbire ne vidi in dela kar v njej. Pravila v bazi preverjajo članstvo v organizaciji vrstice. | odločeno (Matej) |
 | Ali oddelek pritisne »Oddaj«, ali nabavnik vidi vnose sproti? | »Oddaj«, da nabavnik ne naroči napol vnesenega seznama. | **Jaka potrdi** |
 | Ali sme oddelek popraviti že oddano? | Da, dokler nabavnik ne naroči. | odločeno (Matej) |
 | Ali se potrebe oddelka ob »Nova nabava« pobrišejo? | Samo že naročene. | **Jaka potrdi** |
