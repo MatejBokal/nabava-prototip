@@ -1,6 +1,6 @@
-# Organizacija, admini, vabila in pravice (predlog, še ni zgrajeno)
+# Organizacija, admini, vabila in pravice (načrt z odločitvami, še ni zgrajeno)
 
-Za Mateja: spodaj je, kaj želimo, kaj v bazi danes to preprečuje in kaj potrebujemo od tebe.
+Spodaj je, kaj želimo, kaj v bazi danes to preprečuje, v kakšnem vrstnem redu gradimo in kaj je že odločeno.
 
 ## Kaj želimo
 
@@ -39,24 +39,30 @@ Primer: pripravljalnica vnese 10 l omake (0,5 kg paradižnika na liter) in še 2
 
 Vse tabele dobijo `organization_id`, obstoječi podatki pripadejo prvi organizaciji. Brez nastavljenih pravic novi član ne vidi ničesar.
 
-## Kaj potrebujemo od Mateja
+## Dela, ki so bila prej rezervirana za Mateja
 
-- **Zamenjava obstoječih pravil (RLS)** na `articles`, `suppliers`, `orders`, `storage_types`, `email_templates`, `article_recipes`, `recipe_exclusions`, `sales_recipes` in `article_packagings`. To spremeni, kdo vidi obstoječe podatke, zato ni naloga za samodejne migracije. Verjetno bo potrebna tudi pomožna funkcija `SECURITY DEFINER` (npr. »je admin«).
+Od 1. 12. 2026 jih lahko naredi kdorkoli od naju (glej `CLAUDE.md`), migracije z njimi CI uporabi kot vse ostale:
+
+- **Zamenjava obstoječih pravil (RLS)** na `articles`, `suppliers`, `orders`, `storage_types`, `email_templates`, `article_recipes`, `recipe_exclusions`, `sales_recipes` in `article_packagings`, verjetno s pomožno funkcijo `SECURITY DEFINER` (npr. »je admin«).
 - **Vpis `organization_id` in `storage_id`** v obstoječe vrstice.
-- **Povabila**: strežniška funkcija (Supabase Edge Function), ki preveri, da je klicatelj admin, in povabi uporabnika s service role ključem. Poleg tega stran za nastavitev gesla in nastavljen pošiljatelj e-pošte (SMTP) ter dovoljeni povratni naslovi v Supabase.
-- **Prvi admin(i)**: kateri računi.
+- **Povabila**: Edge Function v `supabase/functions/` (CI jo objavi po združitvi v `main`), ki preveri, da je klicatelj admin, in povabi uporabnika s service role ključem. Poleg tega stran za nastavitev gesla, pošiljatelj e-pošte (SMTP) in dovoljeni povratni naslovi v Supabase (nastavi se v nadzorni plošči Supabase, oba imava dostop).
 
 ## Vrstni red, da se nič ne ustavi
 
 1. Nove tabele in polja, stara pravila še veljajo. Vsi obstoječi računi postanejo člani s polnim dostopom.
 2. Aplikacija: upravljanje članov, prikaz po pravicah, vnos oddelka, razčlenitev pri nabavniku.
 3. Povabila in stran za geslo.
-4. Matej zamenja pravila v bazi. Pred tem preizkus s testnim računom, ki vidi samo eno skladišče. Povabila novim ljudem šele po tem koraku.
+4. Zamenjava pravil v bazi. **Pred tem Jaka obvesti Mateja, da naredi varnostno kopijo baze** (samo Matej ima geslo za bazo). Pred zamenjavo še preizkus s testnim računom, ki vidi samo eno skladišče. Povabila novim ljudem šele po tem koraku.
 
-## Odprta vprašanja
+## Odločitve
 
-- Ali račun lahko pripada več organizacijam? Predlog: zaenkrat eni.
-- Ali oddelek pritisne »Oddaj«, ali nabavnik vidi vnose sproti? Predlog: »Oddaj«, da nabavnik ne naroči napol vnesenega seznama.
-- Ali sme oddelek popraviti že oddano? Predlog: da, dokler nabavnik ne naroči.
-- Ali se potrebe oddelka ob »Nova nabava« pobrišejo? Predlog: samo že naročene.
-- Sestavine se danes razčlenijo samo eno raven. Ali ima kak polizdelek v sestavinah drug polizdelek? Potem je treba računati po več ravneh.
+| Vprašanje | Odločitev | Stanje |
+|---|---|---|
+| Prvi admini | Matej in Jaka (oba obstoječa računa). | odločeno (Matej) |
+| Ali račun lahko pripada več organizacijam? | **Da, več organizacijam.** Aplikacija potrebuje izbiro trenutne organizacije, pravila v bazi pa preverjajo članstvo v organizaciji vrstice. | odločeno (Matej) |
+| Ali oddelek pritisne »Oddaj«, ali nabavnik vidi vnose sproti? | »Oddaj«, da nabavnik ne naroči napol vnesenega seznama. | **Jaka potrdi** |
+| Ali sme oddelek popraviti že oddano? | Da, dokler nabavnik ne naroči. | odločeno (Matej) |
+| Ali se potrebe oddelka ob »Nova nabava« pobrišejo? | Samo že naročene. | **Jaka potrdi** |
+| Ali ima kak polizdelek v sestavinah drug polizdelek? (Danes se sestavine razčlenijo samo eno raven; če da, je treba računati po več ravneh.) | – | **Jaka odgovori** |
+
+Claude: preden začneš graditi del, ki je odvisen od vrstice z oznako »Jaka potrdi« ali »Jaka odgovori«, vprašaj Jaka in odgovor zapiši v to tabelo.
