@@ -11,6 +11,7 @@ import { OrderList } from '@/components/OrderList';
 import { MailAppSheet } from '@/components/MailAppSheet';
 import { MailMessage, mailLink } from '@/lib/mailLinks';
 import { SettingsView } from '@/components/SettingsView';
+import { SyncStatus } from '@/components/SyncStatus';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FileText, ShoppingCart, Plus, X, Check } from 'lucide-react';
@@ -149,6 +150,7 @@ const Index = () => {
   if (view === 'settings') {
     return (
       <div className="max-w-lg mx-auto min-h-dvh bg-background">
+        <div className="sticky top-0 z-30"><SyncStatus /></div>
         <SettingsView
           suppliers={allSuppliers}
           getTemplate={getTemplate}
@@ -182,6 +184,7 @@ const Index = () => {
 
       {/* Floating bottom bar: categories + add/remove + templates icon */}
       <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg z-30 bg-background/95 backdrop-blur-sm border-t border-border pb-[var(--safe-bottom)] pl-[var(--safe-left)] pr-[var(--safe-right)]">
+        <SyncStatus />
         <div className="px-3 py-2 flex items-center gap-2">
           <div className="flex-1 overflow-x-auto">
             <div className="flex gap-1 min-w-max items-center">

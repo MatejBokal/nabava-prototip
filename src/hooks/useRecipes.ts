@@ -1,74 +1,41 @@
-import { createContext, useContext, useEffect, useSyncExternalStore } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { createContext, useContext, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { RecipeLine, IngredientDemand } from '@/lib/recipes';
+import { queryClient, withPending } from '@/data/sync';
+import { keys, fetchArticles, fetchRecipes, type RecipesData } from '@/data/tables';
+import * as m from '@/data/mutations';
 
 export interface ArticleLite { id: string; name: string; unit: string; supplierId: string }
 
-interface State { recipes: RecipeLine[]; exclusions: Set<string>; articles: ArticleLite[] }
-let state: State = { recipes: [], exclusions: new Set(), articles: [] };
-const listeners = new Set<() => void>();
-const set = (p: Partial<State>) => { state = { ...state, ...p }; listeners.forEach(l => l()); };
-let started = false;
-let users = 0;
-
-async function fetchAll() {
-  const [r, e, a] = await Promise.all([
-    supabase.from('article_recipes').select('*').order('created_at'),
-    supabase.from('recipe_exclusions').select('article_id'),
-    supabase.from('articles').select('id,name,unit,supplier_id').order('name'),
-  ]);
-  set({
-    recipes: (r.data ?? []).map(x => ({ id: x.id, parentArticleId: x.parent_article_id, ingredientArticleId: x.ingredient_article_id, quantity: Number(x.quantity) })),
-    exclusions: new Set((e.data ?? []).map(x => x.article_id)),
-    articles: (a.data ?? []).map(x => ({ id: x.id, name: x.name, unit: x.unit, supplierId: x.supplier_id || '' })),
-  });
-}
-
-function start() {
-  if (started) return;
-  started = true;
-  fetchAll();
-  supabase
-    .channel(`recipes-${Date.now()}-${Math.random()}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'article_recipes' }, fetchAll)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'recipe_exclusions' }, fetchAll)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'articles' }, fetchAll)
-    .subscribe();
-}
+const EMPTY: RecipesData = { recipes: [], exclusions: [] };
 
 export function useRecipes() {
-  useEffect(() => { users++; start(); return () => { users--; }; }, []);
-  const s = useSyncExternalStore(cb => { listeners.add(cb); return () => listeners.delete(cb); }, () => state);
+  const { data = EMPTY } = useQuery({ queryKey: keys.recipes, queryFn: withPending(keys.recipes, fetchRecipes) });
+  // All articles (every category), from the same cached list the order screen uses.
+  const { data: allArticles } = useQuery({ queryKey: keys.articles, queryFn: withPending(keys.articles, fetchArticles) });
 
-  const addRecipe = async (parentArticleId: string, ingredientArticleId: string, quantity: number) => {
-    await supabase.from('article_recipes').insert({ parent_article_id: parentArticleId, ingredient_article_id: ingredientArticleId, quantity });
-    fetchAll();
-  };
-  const updateRecipe = async (id: string, quantity: number) => {
-    set({ recipes: state.recipes.map(r => r.id === id ? { ...r, quantity } : r) });
-    await supabase.from('article_recipes').update({ quantity }).eq('id', id);
-  };
-  const deleteRecipe = async (id: string) => {
-    set({ recipes: state.recipes.filter(r => r.id !== id) });
-    await supabase.from('article_recipes').delete().eq('id', id);
-  };
-  const toggleExclusion = async (articleId: string) => {
-    const next = new Set(state.exclusions);
-    if (next.has(articleId)) {
-      next.delete(articleId); set({ exclusions: next });
-      await supabase.from('recipe_exclusions').delete().eq('article_id', articleId);
-    } else {
-      next.add(articleId); set({ exclusions: next });
-      await supabase.from('recipe_exclusions').upsert({ article_id: articleId });
-    }
-  };
-  const clearExclusions = async () => {
-    set({ exclusions: new Set() });
-    await supabase.from('recipe_exclusions').delete().neq('article_id', '00000000-0000-0000-0000-000000000000');
-  };
+  const exclusions = useMemo(() => new Set(data.exclusions), [data.exclusions]);
+  const articles: ArticleLite[] = useMemo(
+    () => (allArticles ?? [])
+      .map(a => ({ id: a.id, name: a.name, unit: a.unit, supplierId: a.supplierId }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'sl')),
+    [allArticles],
+  );
 
-  return { ...s, addRecipe, updateRecipe, deleteRecipe, toggleExclusion, clearExclusions };
+  const addRecipe = (parentArticleId: string, ingredientArticleId: string, quantity: number) =>
+    m.addRecipe({ id: crypto.randomUUID(), parentArticleId, ingredientArticleId, quantity });
+  const updateRecipe = (id: string, quantity: number) => m.updateRecipe({ id, quantity });
+  const deleteRecipe = (id: string) => m.deleteRecipe({ id });
+  const toggleExclusion = (articleId: string) => {
+    const current = queryClient.getQueryData<RecipesData>(keys.recipes)?.exclusions ?? [];
+    return m.setExclusion({ articleId, excluded: !current.includes(articleId) });
+  };
+  const clearExclusions = () => m.clearExclusions({});
+
+  return { recipes: data.recipes, exclusions, articles, addRecipe, updateRecipe, deleteRecipe, toggleExclusion, clearExclusions };
 }
+
+export type { RecipeLine };
 
 export interface RecipeDemandCtx {
   demand: Map<string, IngredientDemand>;
