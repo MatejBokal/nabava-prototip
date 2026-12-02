@@ -1,29 +1,84 @@
 import { useState } from 'react';
-import { Supplier, EmailTemplate } from '@/types/nabavni';
-import { Input } from '@/components/ui/input';
+import { useQuery } from '@tanstack/react-query';
+import { EmailTemplate } from '@/types/nabavni';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import { ChevronLeft, LogOut } from 'lucide-react';
-import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
+import {
+  Building2, ChevronLeft, ChevronRight, Layers, LogOut, Mail, UserRound, Warehouse,
+} from 'lucide-react';
 import { StorageSettings } from './StorageSettings';
 import { DepartmentSettings } from './DepartmentSettings';
+import { CategorySettings } from './CategorySettings';
+import { TemplateSettings } from './TemplateSettings';
 import { supabase } from '@/integrations/supabase/client';
-import { pendingWriteCount } from '@/data/sync';
+import { pendingWriteCount, withPending } from '@/data/sync';
+import { keys, fetchSuppliers } from '@/data/tables';
+import { useOrganization } from '@/hooks/useDepartments';
+import { currentUserEmail } from '@/lib/currentUser';
 
 interface SettingsViewProps {
-  suppliers: Supplier[];
   getTemplate: (supplierId: string | null) => EmailTemplate;
   upsertTemplate: (supplierId: string | null, subject: string, body: string) => void;
   deleteTemplate: (supplierId: string) => void;
   onBack: () => void;
 }
 
-export function SettingsView({
-  suppliers, getTemplate, upsertTemplate, deleteTemplate, onBack,
-}: SettingsViewProps) {
-  const globalTemplate = getTemplate(null);
+type Section = 'account' | 'storages' | 'categories' | 'departments' | 'templates';
 
+/** Settings as a menu of sections; each section opens on its own page. */
+export function SettingsView({ getTemplate, upsertTemplate, deleteTemplate, onBack }: SettingsViewProps) {
+  const [section, setSection] = useState<Section | null>(null);
+  const { isAdmin, myDepartments } = useOrganization();
+  const { data: suppliers = [] } = useQuery({ queryKey: keys.suppliers, queryFn: withPending(keys.suppliers, fetchSuppliers) });
+
+  const sections: { id: Section; icon: typeof Mail; title: string; text: string; show: boolean }[] = [
+    { id: 'account', icon: UserRound, title: 'Moj račun', text: 'Prijava, vloga in odjava', show: true },
+    { id: 'storages', icon: Warehouse, title: 'Skladišča', text: 'Dodajanje, preimenovanje, vrstni red in skrivanje', show: true },
+    { id: 'categories', icon: Layers, title: 'Področja', text: 'Hrana, Pijača ... na spodnji vrstici', show: true },
+    { id: 'departments', icon: Building2, title: 'Oddelki', text: 'Oddelki in skladišča na njihovem nabavnem listu', show: isAdmin },
+    { id: 'templates', icon: Mail, title: 'Sporočila dobaviteljem', text: 'Predloge za e-pošto in SMS', show: true },
+  ];
+  const current = sections.find(s => s.id === section);
+
+  return (
+    <div className="pb-[calc(2rem+var(--safe-bottom))]">
+      <div className="sticky top-[var(--sticky-top)] z-10 bg-background/95 backdrop-blur-sm px-4 pt-4 pb-3 border-b border-border">
+        <Button variant="ghost" size="sm" onClick={current ? () => setSection(null) : onBack} className="gap-1 -ml-2 mb-2">
+          <ChevronLeft className="w-4 h-4" /> {current ? 'Nastavitve' : 'Nazaj'}
+        </Button>
+        <h1 className="text-xl font-bold">{current?.title ?? 'Nastavitve'}</h1>
+      </div>
+
+      {!current && (
+        <nav className="px-4 mt-4 space-y-2">
+          {sections.filter(s => s.show).map(s => (
+            <button key={s.id} type="button" onClick={() => setSection(s.id)}
+              className="w-full flex items-center gap-3 rounded-lg bg-card px-3 py-3 text-left hover:bg-accent transition-colors">
+              <s.icon className="w-5 h-5 text-primary shrink-0" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-medium">{s.title}</span>
+                <span className="block text-xs text-muted-foreground">{s.text}</span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+            </button>
+          ))}
+        </nav>
+      )}
+
+      <div className="px-4 mt-4">
+        {section === 'account' && <AccountSettings isAdmin={isAdmin} departments={isAdmin ? [] : myDepartments.map(d => d.name)} />}
+        {section === 'storages' && <StorageSettings />}
+        {section === 'categories' && <CategorySettings />}
+        {section === 'departments' && isAdmin && <DepartmentSettings />}
+        {section === 'templates' && (
+          <TemplateSettings suppliers={suppliers} getTemplate={getTemplate} upsertTemplate={upsertTemplate} deleteTemplate={deleteTemplate} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AccountSettings({ isAdmin, departments }: { isAdmin: boolean; departments: string[] }) {
   const handleSignOut = () => {
     // Changes still waiting for signal are kept on the device and saved after the next login,
     // but warn, because until then nobody else sees them.
@@ -35,97 +90,18 @@ export function SettingsView({
   };
 
   return (
-    <div className="pb-[calc(2rem+var(--safe-bottom))]">
-      <div className="sticky top-[var(--sticky-top)] z-10 bg-background/95 backdrop-blur-sm px-4 pt-4 pb-3 border-b border-border">
-        <Button variant="ghost" size="sm" onClick={onBack} className="gap-1 -ml-2 mb-2">
-          <ChevronLeft className="w-4 h-4" /> Nazaj
-        </Button>
-        <h1 className="text-xl font-bold">Nastavitve</h1>
-      </div>
-
-      <div className="px-4 mt-6 space-y-8">
-        <StorageSettings />
-        <Separator />
-        <DepartmentSettings />
-        <h2 className="text-base font-semibold -mb-4">Email / SMS predloge</h2>
-        <div>
-          <div className="flex items-center gap-2 mb-3">
-            <Badge className="bg-primary text-primary-foreground text-xs">Glavna predloga</Badge>
-          </div>
-          <p className="text-xs text-muted-foreground mb-3">
-            Uporabi <code className="bg-muted px-1 rounded">{'{datum}'}</code> za datum in <code className="bg-muted px-1 rounded">{'{artikli}'}</code> za seznam artiklov.
-          </p>
-          <TemplateEditor
-            subjectTemplate={globalTemplate.subjectTemplate}
-            bodyTemplate={globalTemplate.bodyTemplate}
-            onSave={(subject, body) => upsertTemplate(null, subject, body)}
-          />
+    <div className="space-y-4">
+      <div className="bg-card rounded-lg p-3 space-y-2 text-sm">
+        <div className="text-xs text-muted-foreground">Prijavljen kot</div>
+        <div className="font-medium break-all">{currentUserEmail() ?? '—'}</div>
+        <div className="flex flex-wrap gap-1 pt-1">
+          <Badge variant={isAdmin ? 'default' : 'secondary'}>{isAdmin ? 'Admin' : 'Član'}</Badge>
+          {departments.map(d => <Badge key={d} variant="outline">{d}</Badge>)}
         </div>
-
-        <Separator />
-
-        <div>
-          <h3 className="text-sm font-semibold mb-3">Predloge po dobaviteljih</h3>
-          <p className="text-xs text-muted-foreground mb-4">Če dobavitelj nima lastne predloge, se uporabi glavna.</p>
-          <div className="space-y-4">
-            {suppliers.map(s => {
-              const template = getTemplate(s.id);
-              const hasCustom = template.supplierId === s.id;
-              return (
-                <div key={s.id} className="bg-card rounded-lg p-3 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium text-sm">{s.name}</span>
-                    {hasCustom && (
-                      <Button variant="ghost" size="sm" className="text-xs text-destructive h-7" onClick={() => deleteTemplate(s.id)}>
-                        Izbriši predlogo
-                      </Button>
-                    )}
-                  </div>
-                  <TemplateEditor
-                    subjectTemplate={template.subjectTemplate}
-                    bodyTemplate={template.bodyTemplate}
-                    onSave={(subject, body) => upsertTemplate(s.id, subject, body)}
-                    compact
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <Separator />
-
-        <Button variant="outline" size="sm" onClick={handleSignOut} className="gap-2">
-          <LogOut className="w-4 h-4" /> Odjava
-        </Button>
       </div>
-    </div>
-  );
-}
-
-function TemplateEditor({
-  subjectTemplate, bodyTemplate, onSave, compact = false,
-}: {
-  subjectTemplate: string;
-  bodyTemplate: string;
-  onSave: (subject: string, body: string) => void;
-  compact?: boolean;
-}) {
-  const [subject, setSubject] = useState(subjectTemplate);
-  const [body, setBody] = useState(bodyTemplate);
-  const changed = subject !== subjectTemplate || body !== bodyTemplate;
-
-  return (
-    <div className="space-y-2">
-      <Input value={subject} onChange={e => setSubject(e.target.value)}
-        className={`text-sm bg-background ${compact ? 'h-8' : 'h-9'}`} placeholder="Zadeva" />
-      {/* Grows with the text so the whole message is visible on a phone without scrolling inside the box */}
-      <Textarea value={body} onChange={e => setBody(e.target.value)}
-        rows={Math.max(compact ? 4 : 6, body.split('\n').length + 1)}
-        className="text-sm bg-background resize-none" placeholder="Telo sporočila..." />
-      {changed && (
-        <Button size="sm" onClick={() => onSave(subject, body)} className="w-full text-xs">Shrani predlogo</Button>
-      )}
+      <Button variant="outline" size="sm" onClick={handleSignOut} className="gap-2">
+        <LogOut className="w-4 h-4" /> Odjava
+      </Button>
     </div>
   );
 }

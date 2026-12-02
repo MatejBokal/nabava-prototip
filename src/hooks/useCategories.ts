@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { Category } from '@/types/nabavni';
 
 export interface CategoryDef {
@@ -18,7 +18,7 @@ function slugify(input: string): string {
   return input
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[̀-ͯ]/g, '')
     .replace(/[čć]/g, 'c')
     .replace(/š/g, 's')
     .replace(/ž/g, 'z')
@@ -39,30 +39,35 @@ function loadCategories(): CategoryDef[] {
   }
 }
 
-export function useCategories() {
-  const [categories, setCategories] = useState<CategoryDef[]>(() => loadCategories());
+// One list for the whole app, so the settings page and the bottom bar always agree.
+let current: CategoryDef[] | null = null;
+const listeners = new Set<() => void>();
+const read = () => (current ??= loadCategories());
+function write(next: CategoryDef[]) {
+  current = next;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  listeners.forEach((l) => l());
+}
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(categories));
-  }, [categories]);
+export function useCategories() {
+  const categories = useSyncExternalStore(subscribe, read);
 
   const addCategory = useCallback((label: string) => {
     const clean = label.trim();
     if (!clean) return null;
+    const list = read();
+    const same = list.find((c) => c.label.toLowerCase() === clean.toLowerCase());
+    if (same) return same.value;
     const value = slugify(clean);
-    let finalValue = value;
-    setCategories((prev) => {
-      if (prev.some((c) => c.value === value)) {
-        finalValue = `${value}-${Date.now().toString(36)}`;
-      }
-      if (prev.some((c) => c.label.toLowerCase() === clean.toLowerCase())) return prev;
-      return [...prev, { value: finalValue, label: clean }];
-    });
+    const finalValue = list.some((c) => c.value === value) ? `${value}-${Date.now().toString(36)}` : value;
+    write([...list, { value: finalValue, label: clean }]);
     return finalValue;
   }, []);
 
   const removeCategory = useCallback((value: Category) => {
-    setCategories((prev) => (prev.length <= 1 ? prev : prev.filter((c) => c.value !== value)));
+    const list = read();
+    if (list.length > 1) write(list.filter((c) => c.value !== value));
   }, []);
 
   return { categories, addCategory, removeCategory };

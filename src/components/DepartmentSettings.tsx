@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Separator } from '@/components/ui/separator';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -44,7 +43,6 @@ export function DepartmentSettings() {
   return (
     <>
       <div>
-        <h3 className="text-sm font-semibold mb-1">Oddelki</h3>
         <p className="text-xs text-muted-foreground mb-3">Oddelek dobi svoj nabavni list z artikli izbranih skladišč, ga izpolni in pritisne Oddaj. Potrebne surovine se nato pokažejo pri nabavi.</p>
         <div className="bg-card rounded-lg p-3 space-y-2">
           {departments.map(d => {
@@ -94,7 +92,6 @@ export function DepartmentSettings() {
           </AlertDialogContent>
         </AlertDialog>
       </div>
-      <Separator />
     </>
   );
 }
