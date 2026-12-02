@@ -9,6 +9,7 @@ import { useHiddenStorages } from '@/hooks/useHiddenStorages';
 import { matchesQuery } from '@/lib/utils';
 import { useRecipes, useRecipeDemand } from '@/hooks/useRecipes';
 import { fmtQty } from '@/lib/recipes';
+import { demandByOrigin } from '@/lib/departmentRequests';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -553,7 +554,7 @@ function SortableArticleCard({
             title={recipeDemand.sources.map(x => `${rd.articleName(x.parentArticleId)}: ${fmtQty(x.qty)}`).join(', ')}
             className={`text-[11px] rounded px-1.5 py-0.5 bg-primary/10 text-primary font-medium ${recipeExcluded ? 'line-through opacity-50' : ''}`}
           >
-            Pripravljalnica: +{fmtQty(recipeDemand.total)} {article.unit}
+            {demandByOrigin(recipeDemand).map(o => `${rd.originName(o.departmentId)}: +${fmtQty(o.qty)} ${article.unit}`).join(' · ')}
           </span>
           <button
             type="button"

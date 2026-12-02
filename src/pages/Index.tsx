@@ -5,6 +5,10 @@ import { useMemo } from 'react';
 import { useRecipes, RecipeDemandContext } from '@/hooks/useRecipes';
 import { isIOS, smsHref } from '@/lib/device';
 import { computeRecipeDemand, finalOrderQty, fmtQty } from '@/lib/recipes';
+import { addRequestDemand, linesForSend, newOrderRound } from '@/lib/departmentRequests';
+import { markOrdered, startNewRound } from '@/data/departments';
+import { useDepartmentRequests, useOrganization } from '@/hooks/useDepartments';
+import { DepartmentView } from '@/components/DepartmentView';
 
 import { useCategories } from '@/hooks/useCategories';
 import { OrderList } from '@/components/OrderList';
@@ -14,7 +18,7 @@ import { SettingsView } from '@/components/SettingsView';
 import { SyncStatus } from '@/components/SyncStatus';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { FileText, ShoppingCart, Plus, X, Check } from 'lucide-react';
+import { ClipboardList, FileText, ShoppingCart, Plus, X, Check } from 'lucide-react';
 import { Category } from '@/types/nabavni';
 import {
   AlertDialog,
@@ -36,14 +40,18 @@ function CategoryOrderList({ category }: { category: Category }) {
   const [sentSuppliers, setSentSuppliers] = useState<Set<string>>(new Set());
   const [mailToSend, setMailToSend] = useState<MailMessage | null>(null);
   const { recipes, exclusions, articles: allArticles, toggleExclusion, clearExclusions } = useRecipes();
+  const { departments } = useOrganization();
+  const { requests, lines: requestLines } = useDepartmentRequests();
   const demand = useMemo(() => {
     const q = new Map(orders.map(o => [o.articleId, o.manualOrderQty ?? 0]));
-    return computeRecipeDemand(recipes, id => q.get(id) ?? 0);
-  }, [orders, recipes]);
+    const own = computeRecipeDemand(recipes, id => q.get(id) ?? 0, exclusions);
+    return addRequestDemand(own, recipes, requests, requestLines, exclusions);
+  }, [orders, recipes, exclusions, requests, requestLines]);
   const ctx = useMemo(() => ({
     demand, exclusions, toggleExclusion,
     articleName: (id: string) => allArticles.find(a => a.id === id)?.name ?? '',
-  }), [demand, exclusions, toggleExclusion, allArticles]);
+    originName: (id: string | null) => (id ? departments.find(d => d.id === id)?.name ?? 'Oddelek' : 'Pripravljalnica'),
+  }), [demand, exclusions, toggleExclusion, allArticles, departments]);
 
   const handleSend = async (supplierId: string) => {
     const supplier = suppliers.find(s => s.id === supplierId);
@@ -70,6 +78,9 @@ function CategoryOrderList({ category }: { category: Category }) {
 
     if (orderLines.length === 0) return;
 
+    const canSend = supplier.contactMethod === 'sms' ? supplier.phone || supplier.email : supplier.email;
+    const covered = linesForSend(recipes, requests, requestLines, exclusions, new Set(supplierArticles.map(a => a.id)));
+    if (canSend && covered.length) markOrdered({ lines: covered, at: new Date().toISOString() });
 
     const template = getTemplate(supplierId);
     const datum = new Date().toLocaleDateString('sl-SI');
@@ -91,6 +102,8 @@ function CategoryOrderList({ category }: { category: Category }) {
   };
 
   const handleClearOrders = () => {
+    const round = newOrderRound(recipes, requests, requestLines, exclusions);
+    if (round.remove.length || round.keep.length) startNewRound(round);
     clearOrders();
     clearExclusions();
     setSentSuppliers(new Set());
@@ -133,7 +146,8 @@ function CategoryOrderList({ category }: { category: Category }) {
 }
 
 const Index = () => {
-  const [view, setView] = useState<'order' | 'settings'>('order');
+  const [view, setView] = useState<'order' | 'settings' | 'department'>('order');
+  const { myDepartments } = useOrganization();
   const { categories, addCategory, removeCategory } = useCategories();
   const [activeCategory, setActiveCategory] = useState<Category>(categories[0]?.value ?? 'hrana');
   const { suppliers: allSuppliers } = useSuppliers(activeCategory);
@@ -146,6 +160,8 @@ const Index = () => {
   if (!categories.some(c => c.value === activeCategory) && categories.length > 0) {
     setActiveCategory(categories[0].value);
   }
+
+  if (view === 'department') return <DepartmentView onBack={() => setView('order')} />;
 
   if (view === 'settings') {
     return (
@@ -237,6 +253,11 @@ const Index = () => {
           >
             {editingCategories ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
           </Button>
+          {myDepartments.length > 0 && (
+            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => setView('department')} title="Potrebe oddelka">
+              <ClipboardList className="w-5 h-5" />
+            </Button>
+          )}
           <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => setView('settings')} title="Nastavitve">
             <FileText className="w-5 h-5" />
           </Button>

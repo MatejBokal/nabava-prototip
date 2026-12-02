@@ -153,6 +153,7 @@ export type Database = {
           department_id: string
           article_id: string
           quantity: number
+          submitted_quantity: number | null
           status: string
           created_by: string | null
           submitted_at: string | null
@@ -165,6 +166,7 @@ export type Database = {
           department_id: string
           article_id: string
           quantity: number
+          submitted_quantity?: number | null
           status?: string
           created_by?: string | null
           submitted_at?: string | null
@@ -177,11 +179,33 @@ export type Database = {
           department_id?: string
           article_id?: string
           quantity?: number
+          submitted_quantity?: number | null
           status?: string
           created_by?: string | null
           submitted_at?: string | null
           ordered_at?: string | null
           created_at?: string
+        }
+        Relationships: []
+      }
+      department_request_lines: {
+        Row: {
+          request_id: string
+          article_id: string
+          quantity: number
+          cleared_quantity: number
+        }
+        Insert: {
+          request_id: string
+          article_id: string
+          quantity: number
+          cleared_quantity?: number
+        }
+        Update: {
+          request_id?: string
+          article_id?: string
+          quantity?: number
+          cleared_quantity?: number
         }
         Relationships: []
       }
