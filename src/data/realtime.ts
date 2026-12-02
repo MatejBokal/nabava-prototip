@@ -1,7 +1,8 @@
 import { supabase } from '@/integrations/supabase/client';
 import { queryClient } from './sync';
 import { keys } from './tables';
-import { organizationKey, requestsKey } from './departments';
+import { linksKey, organizationKey, requestsKey } from './departments';
+import { recipesKey } from './recipes';
 
 /** Which cached query each table's changes (by other people) should reload. */
 const TABLES: Record<string, readonly string[]> = {
@@ -15,6 +16,8 @@ const TABLES: Record<string, readonly string[]> = {
   departments: organizationKey,
   department_requests: requestsKey,
   department_request_lines: requestsKey,
+  recipes: recipesKey,
+  recipe_ingredients: recipesKey,
 };
 
 let started = false;

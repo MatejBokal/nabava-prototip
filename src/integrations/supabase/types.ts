@@ -14,6 +14,141 @@ export type Database = {
   }
   public: {
     Tables: {
+      recipes: {
+        Row: {
+          id: string
+          organization_id: string
+          department_id: string
+          code: string | null
+          name: string
+          category: string
+          yield_quantity: number
+          yield_unit: string
+          target_stock: number | null
+          current_stock: number | null
+          note: string
+          sort_order: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          department_id: string
+          code?: string | null
+          name: string
+          category?: string
+          yield_quantity?: number
+          yield_unit?: string
+          target_stock?: number | null
+          current_stock?: number | null
+          note?: string
+          sort_order?: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          department_id?: string
+          code?: string | null
+          name?: string
+          category?: string
+          yield_quantity?: number
+          yield_unit?: string
+          target_stock?: number | null
+          current_stock?: number | null
+          note?: string
+          sort_order?: number
+          created_at?: string
+        }
+        Relationships: []
+      }
+      recipe_ingredients: {
+        Row: {
+          id: string
+          recipe_id: string
+          department_id: string
+          sort_order: number
+          component: string
+          name: string
+          quantity: number
+          unit: string
+          sub_recipe_id: string | null
+        }
+        Insert: {
+          id?: string
+          recipe_id: string
+          department_id: string
+          sort_order?: number
+          component?: string
+          name?: string
+          quantity?: number
+          unit?: string
+          sub_recipe_id?: string | null
+        }
+        Update: {
+          id?: string
+          recipe_id?: string
+          department_id?: string
+          sort_order?: number
+          component?: string
+          name?: string
+          quantity?: number
+          unit?: string
+          sub_recipe_id?: string | null
+        }
+        Relationships: []
+      }
+      department_request_needs: {
+        Row: {
+          request_id: string
+          ingredient_key: string
+          unit: string
+          name: string
+          quantity: number
+        }
+        Insert: {
+          request_id: string
+          ingredient_key: string
+          unit?: string
+          name: string
+          quantity: number
+        }
+        Update: {
+          request_id?: string
+          ingredient_key?: string
+          unit?: string
+          name?: string
+          quantity?: number
+        }
+        Relationships: []
+      }
+      ingredient_links: {
+        Row: {
+          organization_id: string
+          ingredient_key: string
+          unit: string
+          article_id: string
+          factor: number
+          created_at: string
+        }
+        Insert: {
+          organization_id: string
+          ingredient_key: string
+          unit?: string
+          article_id: string
+          factor?: number
+          created_at?: string
+        }
+        Update: {
+          organization_id?: string
+          ingredient_key?: string
+          unit?: string
+          article_id?: string
+          factor?: number
+          created_at?: string
+        }
+        Relationships: []
+      }
       organizations: {
         Row: {
           id: string
@@ -151,7 +286,8 @@ export type Database = {
           id: string
           organization_id: string
           department_id: string
-          article_id: string
+          article_id: string | null
+          recipe_id: string | null
           quantity: number
           submitted_quantity: number | null
           current_stock: number | null
@@ -165,7 +301,8 @@ export type Database = {
           id?: string
           organization_id: string
           department_id: string
-          article_id: string
+          article_id?: string | null
+          recipe_id?: string | null
           quantity: number
           submitted_quantity?: number | null
           current_stock?: number | null
@@ -179,7 +316,8 @@ export type Database = {
           id?: string
           organization_id?: string
           department_id?: string
-          article_id?: string
+          article_id?: string | null
+          recipe_id?: string | null
           quantity?: number
           submitted_quantity?: number | null
           current_stock?: number | null
