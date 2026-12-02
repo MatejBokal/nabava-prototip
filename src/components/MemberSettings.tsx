@@ -9,7 +9,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { toast } from '@/hooks/use-toast';
-import { withPending } from '@/data/sync';
+import { queryClient, withPending } from '@/data/sync';
 import { keys, fetchStorageTypes } from '@/data/tables';
 import { organizationKey, fetchOrganization, type Member, type OrganizationData } from '@/data/departments';
 import {
@@ -154,7 +154,11 @@ function MemberCard({ member, org, email, departments }: {
             {ACTIONS.map(a => (
               <label key={a} className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={member.actions.includes(a)}
-                  onChange={e => set({ actions: e.target.checked ? [...member.actions, a] : member.actions.filter(x => x !== a) })} />
+                  onChange={e => {
+                    // From the newest list, so boxes ticked quickly one after another all stick.
+                    const now = queryClient.getQueryData<OrganizationData>(organizationKey)?.members.find(x => x.userId === member.userId)?.actions ?? member.actions;
+                    set({ actions: e.target.checked ? [...new Set([...now, a])] : now.filter(x => x !== a) });
+                  }} />
                 {ACTION_LABELS[a]}
               </label>
             ))}
