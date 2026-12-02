@@ -209,10 +209,27 @@ export const deleteStorageType = defineMutation<{ id: string }>({
   apply: [{ key: keys.storageTypes, fn: (list: StorageTypeEntry[], { id }) => removeById(list, id) }],
 });
 
-export const renameStorageType = defineMutation<{ id: string; name: string }>({
+/** Articles point to their storage by name, so they are renamed along (else they fall into "Ostalo"). */
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const likeExactly = (s: string) => s.replace(/[\\%_]/g, c => `\\${c}`);
+
+export const renameStorageType = defineMutation<{ id: string; name: string; oldName?: string; category?: string }>({
   name: 'storageTypes.rename',
-  run: ({ id, name }) => write(() => supabase.from('storage_types').update({ name }).eq('id', id)),
-  apply: [{ key: keys.storageTypes, fn: (list: StorageTypeEntry[], { id, name }) => patchById(list, id, { name }) }],
+  run: async ({ id, name, oldName, category }) => {
+    await write(() => supabase.from('storage_types').update({ name }).eq('id', id));
+    // Changes queued by an older version carry no old name: those only rename the storage.
+    if (oldName === undefined || category === undefined || sameName(oldName, name)) return;
+    await write(() => supabase.from('articles').update({ storage_type: name })
+      .eq('category', category).ilike('storage_type', likeExactly(oldName)));
+  },
+  apply: [
+    { key: keys.storageTypes, fn: (list: StorageTypeEntry[], { id, name }) => patchById(list, id, { name }) },
+    {
+      key: keys.articles,
+      fn: (list: Article[], { name, oldName, category }) => (oldName === undefined || category === undefined ? list
+        : list.map(a => (a.category === category && sameName(a.storageType || '', oldName) ? { ...a, storageType: name } : a))),
+    },
+  ],
 });
 
 export const reorderStorageTypes = defineMutation<{ orderedIds: string[] }>({

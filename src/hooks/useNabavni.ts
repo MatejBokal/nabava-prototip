@@ -118,7 +118,8 @@ export function useStorageTypes(category: Category) {
   const renameStorageType = async (id: string, name: string) => {
     const clean = name.trim();
     if (!clean) return;
-    return m.renameStorageType({ id, name: clean });
+    const old = storageTypes.find(t => t.id === id);
+    return m.renameStorageType({ id, name: clean, oldName: old?.name, category: old?.category });
   };
 
   const reorderStorageTypes = (orderedIds: string[]) => m.reorderStorageTypes({ orderedIds });

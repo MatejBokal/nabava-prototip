@@ -18,7 +18,7 @@ import { SettingsView } from '@/components/SettingsView';
 import { SyncStatus } from '@/components/SyncStatus';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ClipboardList, FileText, ShoppingCart, Plus, X, Check } from 'lucide-react';
+import { ClipboardList, Settings, ShoppingCart, Plus, X, Check } from 'lucide-react';
 import { Category } from '@/types/nabavni';
 import {
   AlertDialog,
@@ -150,7 +150,6 @@ const Index = () => {
   const { myDepartments } = useOrganization();
   const { categories, addCategory, removeCategory } = useCategories();
   const [activeCategory, setActiveCategory] = useState<Category>(categories[0]?.value ?? 'hrana');
-  const { suppliers: allSuppliers } = useSuppliers(activeCategory);
   const { getTemplate, upsertTemplate, deleteTemplate } = useEmailTemplates();
   const [editingCategories, setEditingCategories] = useState(false);
   const [newCategoryLabel, setNewCategoryLabel] = useState('');
@@ -168,7 +167,6 @@ const Index = () => {
       <div className="max-w-lg mx-auto min-h-dvh bg-background">
         <div className="sticky top-0 z-30"><SyncStatus /></div>
         <SettingsView
-          suppliers={allSuppliers}
           getTemplate={getTemplate}
           upsertTemplate={upsertTemplate}
           deleteTemplate={deleteTemplate}
@@ -259,7 +257,7 @@ const Index = () => {
             </Button>
           )}
           <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => setView('settings')} title="Nastavitve">
-            <FileText className="w-5 h-5" />
+            <Settings className="w-5 h-5" />
           </Button>
         </div>
       </div>

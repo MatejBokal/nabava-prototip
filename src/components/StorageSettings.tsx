@@ -95,8 +95,7 @@ export function StorageSettings() {
   const { categories } = useCategories();
   return (
     <div>
-      <h3 className="text-sm font-semibold mb-1">Skladišča</h3>
-      <p className="text-xs text-muted-foreground mb-3">Tapni ime ali ikono svinčnika za preimenovanje. Vrstni red velja za vse. Skrita skladišča (oko) so skrita samo tebi, na vseh tvojih napravah, dokler jih spet ne prikažeš.</p>
+      <p className="text-xs text-muted-foreground mb-3">Skladišča so ločena po področjih. Tapni ime ali ikono svinčnika za preimenovanje; artikli ostanejo v preimenovanem skladišču. Vrstni red velja za vse. Skrita skladišča (oko) so skrita samo tebi, na vseh tvojih napravah, dokler jih spet ne prikažeš.</p>
       <div className="space-y-3">
         {categories.map(c => <CategoryStorages key={c.value} category={c.value} label={c.label} />)}
       </div>
