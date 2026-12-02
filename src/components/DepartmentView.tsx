@@ -4,6 +4,7 @@ import { Check, ChevronLeft, ClipboardList } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SyncStatus } from '@/components/SyncStatus';
 import { OrderList } from '@/components/OrderList';
+import { RecipesPanel } from '@/components/RecipesPanel';
 import { queryClient, withPending } from '@/data/sync';
 import { keys, fetchArticles, fetchStorageTypes, fetchSuppliers } from '@/data/tables';
 import { deleteRequest, requestsKey, saveRequest, submitRequests, type RequestsData } from '@/data/departments';
@@ -28,6 +29,7 @@ const isPending = (r: DepartmentRequest) =>
 export function DepartmentView({ onBack }: { onBack: () => void }) {
   const { myDepartments, isAdmin, storagesOf } = useOrganization();
   const [chosen, setChosen] = useState<string | null>(null);
+  const [tab, setTab] = useState<'list' | 'recipes'>('list');
   const { requests } = useDepartmentRequests();
   const { data: allArticles = [] } = useQuery({ queryKey: keys.articles, queryFn: withPending(keys.articles, fetchArticles) });
   const { data: allStorages = [] } = useQuery({ queryKey: keys.storageTypes, queryFn: withPending(keys.storageTypes, fetchStorageTypes) });
@@ -98,9 +100,21 @@ export function DepartmentView({ onBack }: { onBack: () => void }) {
           </div>
         )}
         {pending > 0 && <p className="text-xs text-muted-foreground mt-2">{pending} sprememb še ni oddanih. Nabava jih dobi, ko pritisneš Oddaj.</p>}
+        {department && (
+          <div className="flex gap-1 mt-2">
+            {([['list', 'Nabavni list'], ['recipes', 'Recepti']] as const).map(([id, label]) => (
+              <button key={id} type="button" onClick={() => { flushAllPending(); setTab(id); }}
+                className={`flex-1 px-3 py-1 rounded-md text-xs font-medium ${tab === id ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {department && storageTypes.length === 0 ? (
+      {department && tab === 'recipes' && <RecipesPanel key={department.id} department={department} />}
+
+      {tab === 'recipes' ? null : department && storageTypes.length === 0 ? (
         <p className="px-4 py-12 text-sm text-center text-muted-foreground">
           {isAdmin ? 'Temu oddelku izberi skladišča v Nastavitvah, pri Oddelkih.' : 'Admin temu oddelku še ni izbral skladišč.'}
         </p>
@@ -133,7 +147,7 @@ export function DepartmentView({ onBack }: { onBack: () => void }) {
         />
       )}
 
-      {ordered.length > 0 && (
+      {tab === 'list' && ordered.length > 0 && (
         <section className="px-3 pb-[calc(7rem+var(--safe-bottom))]">
           <h2 className="text-lg font-bold text-primary mb-1">Že v naročilu</h2>
           <p className="text-xs text-muted-foreground mb-1">Tega ni več mogoče spremeniti. Če rabiš še, vnesi novo količino zgoraj.</p>
