@@ -87,6 +87,8 @@ interface OrderListProps {
    * not edited, reordered, sent or cleared.
    */
   department?: { pending: number; onSubmit: () => void };
+  /** What this user may do on the list (default: everything). */
+  permissions?: { edit: boolean; send: boolean; newOrder: boolean; stock: boolean };
 }
 
 /* ─── Recipe (sestavine) editor ─── */
@@ -436,7 +438,7 @@ function AddSupplierDialog({
 function SortableArticleCard({
   article, order, calcQty, isActive, hasEntry,
   updateOrder, onEdit, storageTypes, collapsed, supplierLabel,
-  orderNumber, onOrderNumberChange,
+  orderNumber, onOrderNumberChange, readOnlyQty = false,
 }: {
   article: Article;
   order: OrderEntry;
@@ -450,6 +452,8 @@ function SortableArticleCard({
   supplierLabel?: string;
   orderNumber?: number;
   onOrderNumberChange?: (num: number) => void;
+  /** Shows the quantity without letting it be changed. */
+  readOnlyQty?: boolean;
 }) {
   const {
     attributes, listeners, setNodeRef, transform, transition, isDragging,
@@ -519,7 +523,10 @@ function SortableArticleCard({
             )}
           </button>
         </div>
-        {!isCollapsed && (
+        {!isCollapsed && readOnlyQty && (
+          <div className="shrink-0 w-16 text-right text-xs text-muted-foreground">{order.manualOrderQty ?? '—'}</div>
+        )}
+        {!isCollapsed && !readOnlyQty && (
           <div className="shrink-0 flex items-center gap-1">
             {article.targetStock > 0 && (
               <div className="w-14">
@@ -659,9 +666,12 @@ export function OrderList({
   articles, suppliers, storageTypes, addStorageType, deleteStorageType, reorderStorageTypes = async () => {}, getOrder, hasOrderEntry, updateOrder, updateArticle,
   addArticle, deleteArticle, reorderArticles, reorderArticlesByStorage, category,
   addSupplier, updateSupplier, deleteSupplier, reorderSuppliers,
-  onSendEmail, onClearOrders, sentSuppliers, onMarkSent, department,
+  onSendEmail, onClearOrders, sentSuppliers, onMarkSent, department, permissions,
 }: OrderListProps) {
-  const editable = !department;
+  const editable = !department && (permissions?.edit ?? true);
+  const canSend = !department && (permissions?.send ?? true);
+  const canNewOrder = !department && (permissions?.newOrder ?? true);
+  const canEnter = permissions?.stock ?? true;
   const [filter, setFilter] = useState(() => {
     if (typeof window === 'undefined') return '';
     return localStorage.getItem(`nabavni-search-${category}`) || '';
@@ -867,7 +877,7 @@ export function OrderList({
   });
 
   const supplierHasOrders = (supplierId: string) => {
-    if (!editable) return false; // a department does not send orders
+    if (!canSend) return false; // a department, or someone who may not send
     const arts = grouped[supplierId] || [];
     return arts.some(a => {
       if (!rd.exclusions.has(a.id) && (rd.demand.get(a.id)?.total ?? 0) > 0) return true;
@@ -941,7 +951,7 @@ export function OrderList({
               <Send className="w-4 h-4" /> Oddaj{department.pending > 0 ? ` (${department.pending})` : ''}
             </Button>
           )}
-          {editable && <AlertDialog>
+          {canNewOrder && <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button size="icon" className="shrink-0 bg-green-600 hover:bg-green-700 text-white" title="Nova nabava">
                 <RotateCcw className="w-4 h-4" />
@@ -1052,6 +1062,7 @@ export function OrderList({
                             supplierLabel={getSupplierName(article.supplierId)}
                             orderNumber={(fullByStorage[key] || []).findIndex(a => a.id === article.id) + 1}
                             onOrderNumberChange={editable ? (n) => setStorageNumber(key, article.id, n) : undefined}
+                            readOnlyQty={!canEnter}
                           />
                         );
                       })}
@@ -1120,6 +1131,7 @@ export function OrderList({
                                   updateOrder={updateOrder}
                                   onEdit={() => editable && setEditingArticle(article)}
                                   collapsed={articlesCollapsed}
+                                  readOnlyQty={!canEnter}
                                 />
                               );
                             })}

@@ -4,12 +4,14 @@ import { EmailTemplate } from '@/types/nabavni';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
-  Building2, ChevronLeft, ChevronRight, Layers, LogOut, Mail, UserRound, Warehouse,
+  Building2, ChevronLeft, ChevronRight, Layers, LogOut, Mail, UserRound, Users, Warehouse,
 } from 'lucide-react';
 import { StorageSettings } from './StorageSettings';
 import { DepartmentSettings } from './DepartmentSettings';
 import { CategorySettings } from './CategorySettings';
 import { TemplateSettings } from './TemplateSettings';
+import { MemberSettings } from './MemberSettings';
+import { usePermissions } from '@/hooks/usePermissions';
 import { supabase } from '@/integrations/supabase/client';
 import { pendingWriteCount, withPending } from '@/data/sync';
 import { keys, fetchSuppliers } from '@/data/tables';
@@ -23,22 +25,25 @@ interface SettingsViewProps {
   onBack: () => void;
 }
 
-type Section = 'account' | 'storages' | 'categories' | 'departments' | 'templates';
+type Section = 'account' | 'members' | 'storages' | 'categories' | 'departments' | 'templates';
 
 /** Settings as a menu of sections; each section opens on its own page. */
 export function SettingsView({ getTemplate, upsertTemplate, deleteTemplate, onBack }: SettingsViewProps) {
   const [section, setSection] = useState<Section | null>(null);
-  const { isAdmin, myDepartments } = useOrganization();
+  const { myDepartments } = useOrganization();
+  const perms = usePermissions();
+  const isAdmin = perms.isAdmin;
   const { data: suppliers = [] } = useQuery({ queryKey: keys.suppliers, queryFn: withPending(keys.suppliers, fetchSuppliers) });
 
   const sections: { id: Section; icon: typeof Mail; title: string; text: string; show: boolean }[] = [
     { id: 'account', icon: UserRound, title: 'Moj račun', text: 'Prijava, vloga in odjava', show: true },
-    { id: 'storages', icon: Warehouse, title: 'Skladišča', text: 'Dodajanje, preimenovanje, vrstni red in skrivanje', show: true },
-    { id: 'categories', icon: Layers, title: 'Področja', text: 'Hrana, Pijača ... na spodnji vrstici', show: true },
+    { id: 'members', icon: Users, title: 'Člani in pravice', text: 'Kdo kaj vidi in sme', show: isAdmin },
+    { id: 'storages', icon: Warehouse, title: 'Skladišča', text: 'Dodajanje, preimenovanje, vrstni red in skrivanje', show: perms.can('edit') },
+    { id: 'categories', icon: Layers, title: 'Področja', text: 'Hrana, Pijača ... na spodnji vrstici', show: isAdmin },
     { id: 'departments', icon: Building2, title: 'Oddelki', text: 'Oddelki in skladišča na njihovem nabavnem listu', show: isAdmin },
-    { id: 'templates', icon: Mail, title: 'Sporočila dobaviteljem', text: 'Predloge za e-pošto in SMS', show: true },
+    { id: 'templates', icon: Mail, title: 'Sporočila dobaviteljem', text: 'Predloge za e-pošto in SMS', show: perms.can('templates') },
   ];
-  const current = sections.find(s => s.id === section);
+  const current = sections.find(s => s.id === section && s.show);
 
   return (
     <div className="pb-[calc(2rem+var(--safe-bottom))]">
@@ -67,10 +72,11 @@ export function SettingsView({ getTemplate, upsertTemplate, deleteTemplate, onBa
 
       <div className="px-4 mt-4">
         {section === 'account' && <AccountSettings isAdmin={isAdmin} departments={isAdmin ? [] : myDepartments.map(d => d.name)} />}
-        {section === 'storages' && <StorageSettings />}
-        {section === 'categories' && <CategorySettings />}
+        {current?.id === 'members' && <MemberSettings />}
+        {section === 'storages' && current && <StorageSettings />}
+        {section === 'categories' && current && <CategorySettings />}
         {section === 'departments' && isAdmin && <DepartmentSettings />}
-        {section === 'templates' && (
+        {section === 'templates' && current && (
           <TemplateSettings suppliers={suppliers} getTemplate={getTemplate} upsertTemplate={upsertTemplate} deleteTemplate={deleteTemplate} />
         )}
       </div>

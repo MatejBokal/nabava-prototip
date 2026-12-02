@@ -1,20 +1,23 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Category } from '@/types/nabavni';
+import { withPending } from '@/data/sync';
+import { categoriesKey, fetchCategories, saveCategory, type Category as CategoryRow } from '@/data/members';
+import { useOrganization } from '@/hooks/useDepartments';
 
 export interface CategoryDef {
   value: Category;
   label: string;
 }
 
-const STORAGE_KEY = 'nabavni:categories';
-
+const LEGACY_KEY = 'nabavni:categories';
 const DEFAULTS: CategoryDef[] = [
   { value: 'hrana', label: 'Hrana' },
   { value: 'pijaca', label: 'Pijača' },
   { value: 'embalaza', label: 'Embalaža' },
 ];
 
-function slugify(input: string): string {
+export function slugify(input: string): string {
   return input
     .toLowerCase()
     .normalize('NFD')
@@ -27,48 +30,65 @@ function slugify(input: string): string {
     .replace(/^-+|-+$/g, '') || `kat-${Date.now()}`;
 }
 
-function loadCategories(): CategoryDef[] {
+/** Areas an older version kept only on this device. */
+function legacyCategories(): CategoryDef[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULTS;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULTS;
-    return parsed.filter((c) => c && typeof c.value === 'string' && typeof c.label === 'string');
+    const parsed = JSON.parse(localStorage.getItem(LEGACY_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter(c => c && typeof c.value === 'string' && typeof c.label === 'string') : [];
   } catch {
-    return DEFAULTS;
+    return [];
   }
 }
 
-// One list for the whole app, so the settings page and the bottom bar always agree.
-let current: CategoryDef[] | null = null;
-const listeners = new Set<() => void>();
-const read = () => (current ??= loadCategories());
-function write(next: CategoryDef[]) {
-  current = next;
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-  listeners.forEach((l) => l());
-}
-const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
-
+/**
+ * The organization's areas (Hrana, Pijača ...), shared by everyone and edited by admins.
+ * Until they are loaded (first start without signal) the usual three are shown.
+ */
 export function useCategories() {
-  const categories = useSyncExternalStore(subscribe, read);
+  const { organizationId, isAdmin } = useOrganization();
+  const { data } = useQuery({ queryKey: categoriesKey, queryFn: withPending(categoriesKey, fetchCategories) });
+  const rows = useMemo(() => (data ?? []).filter(c => c.organizationId === organizationId), [data, organizationId]);
+  const loaded = data !== undefined && !!organizationId;
+
+  const categories: CategoryDef[] = useMemo(() => (loaded
+    ? rows.filter(c => !c.archived).sort((a, b) => a.sortOrder - b.sortOrder).map(c => ({ value: c.value, label: c.label }))
+    : DEFAULTS), [loaded, rows]);
+
+  // An admin's device brings over areas that were only kept on it before; then forgets them.
+  useEffect(() => {
+    if (!loaded) return;
+    const extra = legacyCategories().filter(l => !rows.some(r => r.value === l.value));
+    if (isAdmin) {
+      const max = rows.reduce((m, r) => Math.max(m, r.sortOrder), -1);
+      extra.forEach((c, i) => saveCategory({
+        id: crypto.randomUUID(), organizationId: organizationId!, value: c.value, label: c.label, sortOrder: max + 1 + i, archived: false,
+      }));
+    }
+    if (isAdmin || extra.length === 0) {
+      try { localStorage.removeItem(LEGACY_KEY); } catch { /* ignore */ }
+    }
+  }, [loaded, isAdmin, rows, organizationId]);
 
   const addCategory = useCallback((label: string) => {
     const clean = label.trim();
-    if (!clean) return null;
-    const list = read();
-    const same = list.find((c) => c.label.toLowerCase() === clean.toLowerCase());
-    if (same) return same.value;
-    const value = slugify(clean);
-    const finalValue = list.some((c) => c.value === value) ? `${value}-${Date.now().toString(36)}` : value;
-    write([...list, { value: finalValue, label: clean }]);
-    return finalValue;
-  }, []);
+    if (!clean || !loaded || !isAdmin) return null;
+    const same = rows.find(c => c.label.toLowerCase() === clean.toLowerCase());
+    if (same) {
+      if (same.archived) saveCategory({ ...same, archived: false });
+      return same.value;
+    }
+    const base = slugify(clean);
+    const value = rows.some(c => c.value === base) ? `${base}-${Date.now().toString(36)}` : base;
+    const sortOrder = rows.reduce((m, r) => Math.max(m, r.sortOrder), -1) + 1;
+    saveCategory({ id: crypto.randomUUID(), organizationId: organizationId!, value, label: clean, sortOrder, archived: false });
+    return value;
+  }, [loaded, isAdmin, rows, organizationId]);
 
+  /** Hides an area for everyone; its suppliers and articles stay. */
   const removeCategory = useCallback((value: Category) => {
-    const list = read();
-    if (list.length > 1) write(list.filter((c) => c.value !== value));
-  }, []);
+    const row = rows.find(c => c.value === value);
+    if (row && isAdmin && categories.length > 1) saveCategory({ ...row, archived: true });
+  }, [rows, isAdmin, categories.length]);
 
-  return { categories, addCategory, removeCategory };
+  return { categories, rows: rows as CategoryRow[], addCategory, removeCategory, canEdit: loaded && isAdmin };
 }

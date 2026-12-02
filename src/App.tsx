@@ -12,6 +12,7 @@ import { queryClient, persistOptions, resumePendingWrites } from "@/data/sync";
 import "@/data/mutations";
 import "@/data/departments";
 import "@/data/recipes";
+import "@/data/members";
 
 const App = () => (
   <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions} onSuccess={resumePendingWrites}>

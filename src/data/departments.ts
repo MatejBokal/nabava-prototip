@@ -7,7 +7,12 @@ import { check, ensureSession } from './errors';
 export interface Member { organizationId: string; userId: string; role: 'admin' | 'member'; departmentId: string | null; actions: string[] }
 export interface Department { id: string; organizationId: string; name: string; sortOrder: number }
 export interface DepartmentStorage { organizationId: string; departmentId: string; storageId: string }
-export interface OrganizationData { members: Member[]; departments: Department[]; departmentStorages: DepartmentStorage[] }
+/** Areas (category ids) and storages a member may see; rows of member_categories / member_storages. */
+export interface MemberVisibility { organizationId: string; userId: string; id: string }
+export interface OrganizationData {
+  members: Member[]; departments: Department[]; departmentStorages: DepartmentStorage[];
+  memberCategories?: MemberVisibility[]; memberStorages?: MemberVisibility[];
+}
 export interface RequestsData { requests: DepartmentRequest[]; lines: RequestLine[]; needs: RequestNeed[] }
 
 export const organizationKey = ['organization'] as const;
@@ -15,15 +20,17 @@ export const requestsKey = ['department_requests'] as const;
 export const linksKey = ['ingredient_links'] as const;
 
 export async function fetchOrganization(): Promise<OrganizationData> {
-  const [members, departments, storages] = await Promise.all([
+  const [members, departments, storages, memberCategories, memberStorages] = await Promise.all([
     supabase.from('organization_members').select('*'),
     supabase.from('departments').select('*').order('sort_order').order('created_at'),
     supabase.from('department_storages').select('*'),
+    supabase.from('member_categories').select('*'),
+    supabase.from('member_storages').select('*'),
   ]);
-  check(members);
-  check(departments);
-  check(storages);
+  [members, departments, storages, memberCategories, memberStorages].forEach(check);
   return {
+    memberCategories: (memberCategories.data ?? []).map(m => ({ organizationId: m.organization_id, userId: m.user_id, id: m.category_id })),
+    memberStorages: (memberStorages.data ?? []).map(m => ({ organizationId: m.organization_id, userId: m.user_id, id: m.storage_id })),
     departmentStorages: (storages.data ?? []).map(s => ({
       organizationId: s.organization_id, departmentId: s.department_id, storageId: s.storage_id,
     })),
