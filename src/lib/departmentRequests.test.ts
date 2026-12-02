@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { computeRecipeDemand, explode, type RecipeLine } from './recipes';
-import { addRequestDemand, demandByOrigin, linesForSend, newOrderRound, requestNeeds, type DepartmentRequest, type RequestLine } from './departmentRequests';
+import { addRequestDemand, demandByOrigin, linesForSend, newOrderRound, requestNeeds, unlinkedNeeds, type DepartmentRequest, type RequestLine } from './departmentRequests';
 
 const line = (parentArticleId: string, ingredientArticleId: string, quantity: number): RecipeLine =>
   ({ id: `${parentArticleId}-${ingredientArticleId}`, parentArticleId, ingredientArticleId, quantity });
@@ -78,5 +78,36 @@ describe('department requests', () => {
   });
   it('need nothing when withdrawn', () => {
     expect(requestNeeds(recipes, req({ submittedQuantity: 0 }), none).size).toBe(0);
+  });
+});
+
+describe('planned products (computed needs and links)', () => {
+  const plan = req({ id: 'p', articleId: null, recipeId: 'sauce', submittedQuantity: 20 });
+  const needs = [
+    { requestId: 'p', ingredientKey: 'med', name: 'Med', unit: 'g', quantity: 4740 },
+    { requestId: 'p', ingredientKey: 'olje', name: 'Olje', unit: 'l', quantity: 10.4 },
+  ];
+  const links = [{ ingredientKey: 'med', unit: 'g', articleId: 'med-kg', factor: 0.001 }];
+  const ctx = { recipes: [], needs, links };
+
+  it('reach the buyer through the links, in the article unit', () => {
+    expect(Object.fromEntries(addRequestDemand(new Map(), ctx, [plan], [], none))).toEqual({
+      'med-kg': { total: 4.74, sources: [{ parentArticleId: '', qty: 4.74, departmentId: 'prip' }] },
+    });
+  });
+  it('list what is not linked yet, once per raw material', () => {
+    const other = req({ id: 'q', articleId: null, departmentId: 'bar', submittedQuantity: 1 });
+    expect(unlinkedNeeds({ ...ctx, needs: [...needs, { ...needs[1], requestId: 'q', quantity: 1 }] }, [plan, other])).toEqual([
+      { ingredientKey: 'olje', unit: 'l', name: 'Olje', quantity: 11.4, departmentIds: ['prip', 'bar'] },
+    ]);
+    expect(unlinkedNeeds(ctx, [{ ...plan, status: 'draft' }])).toEqual([]);
+  });
+  it('a plan with something unlinked stays after Nova nabava', () => {
+    const ordered = { ...plan, status: 'ordered' as const };
+    const sent = linesForSend(ctx, [ordered], [], none, new Set(['med-kg']));
+    expect(newOrderRound(ctx, [ordered], sent, none).remove).toEqual([]);
+    const allLinked = { ...ctx, links: [...links, { ingredientKey: 'olje', unit: 'l', articleId: 'olje', factor: 1 }] };
+    const all = linesForSend(allLinked, [ordered], [], none, new Set(['med-kg', 'olje']));
+    expect(newOrderRound(allLinked, [ordered], all, none).remove).toEqual(['p']);
   });
 });

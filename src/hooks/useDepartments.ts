@@ -4,7 +4,7 @@ import * as d from '@/data/departments';
 import { currentUserId } from '@/lib/currentUser';
 
 const EMPTY_ORG: d.OrganizationData = { members: [], departments: [], departmentStorages: [] };
-const EMPTY_REQUESTS: d.RequestsData = { requests: [], lines: [] };
+const EMPTY_REQUESTS: d.RequestsData = { requests: [], lines: [], needs: [] };
 
 /** The logged-in user's organization, role and departments they may enter requests for. */
 export function useOrganization() {
@@ -19,6 +19,8 @@ export function useOrganization() {
     isAdmin,
     departments,
     myDepartments: departments.filter(x => isAdmin || x.id === me?.departmentId),
+    /** May link departments' raw materials to articles (whoever sends orders or edits articles). */
+    canLink: isAdmin || !!me?.actions.some(a => a === 'send' || a === 'edit'),
     storagesOf: (departmentId: string) =>
       new Set((data.departmentStorages ?? []).filter(s => s.departmentId === departmentId).map(s => s.storageId)),
   };
@@ -26,5 +28,12 @@ export function useOrganization() {
 
 export function useDepartmentRequests(): d.RequestsData {
   const { data = EMPTY_REQUESTS } = useQuery({ queryKey: d.requestsKey, queryFn: withPending(d.requestsKey, d.fetchRequests) });
+  // A cache saved on the device by an older version has no needs yet.
+  return data.needs ? data : { ...data, needs: [] };
+}
+
+/** Links from raw materials to articles; only the buyer and admins can read them. */
+export function useIngredientLinks() {
+  const { data = [] } = useQuery({ queryKey: d.linksKey, queryFn: withPending(d.linksKey, d.fetchLinks) });
   return data;
 }
