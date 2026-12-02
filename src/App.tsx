@@ -10,6 +10,7 @@ import AuthGate from "./components/AuthGate";
 import { queryClient, persistOptions, resumePendingWrites } from "@/data/sync";
 // Registers every kind of change before the saved cache is restored, so queued changes can resume.
 import "@/data/mutations";
+import "@/data/departments";
 
 const App = () => (
   <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions} onSuccess={resumePendingWrites}>

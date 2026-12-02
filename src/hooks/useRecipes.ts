@@ -41,9 +41,11 @@ export interface RecipeDemandCtx {
   demand: Map<string, IngredientDemand>;
   exclusions: Set<string>;
   articleName: (id: string) => string;
+  /** Name of the department that needs it; null is the buyer's own list. */
+  originName: (departmentId: string | null) => string;
   toggleExclusion: (articleId: string) => void;
 }
 export const RecipeDemandContext = createContext<RecipeDemandCtx>({
-  demand: new Map(), exclusions: new Set(), articleName: () => '', toggleExclusion: () => {},
+  demand: new Map(), exclusions: new Set(), articleName: () => '', originName: () => '', toggleExclusion: () => {},
 });
 export const useRecipeDemand = () => useContext(RecipeDemandContext);

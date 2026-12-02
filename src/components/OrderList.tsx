@@ -2,13 +2,14 @@ import { useState, useRef, useLayoutEffect, useEffect, useMemo } from 'react';
 import { Article, Supplier, OrderEntry, StorageType, StorageTypeEntry } from '@/types/nabavni';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Mail, MessageSquare, Package, GripVertical, Plus, RotateCcw, Trash2, Pencil, X, ChevronDown, ChevronUp, Check, Eye, EyeOff, ChevronLeft, ChevronRight, ArrowLeftRight } from 'lucide-react';
+import { Mail, MessageSquare, Package, GripVertical, Plus, RotateCcw, Trash2, Pencil, X, ChevronDown, ChevronUp, Check, Eye, EyeOff, ChevronLeft, ChevronRight, ArrowLeftRight, Send } from 'lucide-react';
 import { DebouncedInput } from '@/components/DebouncedInput';
 import { StockCalcInput } from '@/components/StockCalcInput';
 import { useHiddenStorages } from '@/hooks/useHiddenStorages';
 import { matchesQuery } from '@/lib/utils';
 import { useRecipes, useRecipeDemand } from '@/hooks/useRecipes';
 import { fmtQty } from '@/lib/recipes';
+import { demandByOrigin } from '@/lib/departmentRequests';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -81,6 +82,11 @@ interface OrderListProps {
   sentSuppliers: Set<string>;
   onMarkSent: (supplierId: string) => void;
   category: string;
+  /**
+   * A department's list: same look, but it can only be filled in and submitted ("Oddaj"),
+   * not edited, reordered, sent or cleared.
+   */
+  department?: { pending: number; onSubmit: () => void };
 }
 
 /* ─── Recipe (sestavine) editor ─── */
@@ -553,7 +559,7 @@ function SortableArticleCard({
             title={recipeDemand.sources.map(x => `${rd.articleName(x.parentArticleId)}: ${fmtQty(x.qty)}`).join(', ')}
             className={`text-[11px] rounded px-1.5 py-0.5 bg-primary/10 text-primary font-medium ${recipeExcluded ? 'line-through opacity-50' : ''}`}
           >
-            Pripravljalnica: +{fmtQty(recipeDemand.total)} {article.unit}
+            {demandByOrigin(recipeDemand).map(o => `${rd.originName(o.departmentId)}: +${fmtQty(o.qty)} ${article.unit}`).join(' · ')}
           </span>
           <button
             type="button"
@@ -653,8 +659,9 @@ export function OrderList({
   articles, suppliers, storageTypes, addStorageType, deleteStorageType, reorderStorageTypes = async () => {}, getOrder, hasOrderEntry, updateOrder, updateArticle,
   addArticle, deleteArticle, reorderArticles, reorderArticlesByStorage, category,
   addSupplier, updateSupplier, deleteSupplier, reorderSuppliers,
-  onSendEmail, onClearOrders, sentSuppliers, onMarkSent,
+  onSendEmail, onClearOrders, sentSuppliers, onMarkSent, department,
 }: OrderListProps) {
+  const editable = !department;
   const [filter, setFilter] = useState(() => {
     if (typeof window === 'undefined') return '';
     return localStorage.getItem(`nabavni-search-${category}`) || '';
@@ -695,6 +702,8 @@ export function OrderList({
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
+  const noSensors = useSensors();
+  const dragSensors = editable ? sensors : noSensors;
 
   const getSupplierName = (id: string) => suppliers.find(s => s.id === id)?.name || '—';
 
@@ -858,6 +867,7 @@ export function OrderList({
   });
 
   const supplierHasOrders = (supplierId: string) => {
+    if (!editable) return false; // a department does not send orders
     const arts = grouped[supplierId] || [];
     return arts.some(a => {
       if (!rd.exclusions.has(a.id) && (rd.demand.get(a.id)?.total ?? 0) > 0) return true;
@@ -926,7 +936,12 @@ export function OrderList({
               </button>
             )}
           </div>
-          <AlertDialog>
+          {department && (
+            <Button className="shrink-0 gap-1.5 bg-green-600 hover:bg-green-700 text-white" onClick={department.onSubmit}>
+              <Send className="w-4 h-4" /> Oddaj{department.pending > 0 ? ` (${department.pending})` : ''}
+            </Button>
+          )}
+          {editable && <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button size="icon" className="shrink-0 bg-green-600 hover:bg-green-700 text-white" title="Nova nabava">
                 <RotateCcw className="w-4 h-4" />
@@ -942,7 +957,7 @@ export function OrderList({
                 <AlertDialogAction onClick={handleClearAll}>Počisti</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
-          </AlertDialog>
+          </AlertDialog>}
         </div>
         {Object.keys(hiddenOrderCount).length > 0 && (
           <div className="px-3 pb-1.5 text-xs text-destructive flex items-center gap-1">
@@ -976,11 +991,11 @@ export function OrderList({
                     </button>
                   );
                 })}
-                <button onClick={() => setAddingSupplier(true)}
+                {editable && <button onClick={() => setAddingSupplier(true)}
                   className="px-3 py-1 rounded-full text-xs font-medium bg-muted text-muted-foreground hover:bg-primary hover:text-primary-foreground transition-colors whitespace-nowrap flex items-center gap-1"
                 >
                   <Plus className="w-3 h-3" /> Dobavitelj
-                </button>
+                </button>}
               </>
             ) : (
               storageKeys.map(key => (
@@ -1010,7 +1025,7 @@ export function OrderList({
                   <h2 className="text-lg font-bold text-primary tracking-tight truncate">{storageLabel(key)}</h2>
                 </div>
                 <DndContext
-                  sensors={sensors}
+                  sensors={dragSensors}
                   collisionDetection={closestCenter}
                   onDragStart={() => setDraggingStorageGroup(key)}
                   onDragCancel={() => setDraggingStorageGroup(null)}
@@ -1032,11 +1047,11 @@ export function OrderList({
                             hasEntry={hasOrderEntry(article.id)}
                             storageTypes={storageTypes}
                             updateOrder={updateOrder}
-                            onEdit={() => setEditingArticle(article)}
+                            onEdit={() => editable && setEditingArticle(article)}
                             collapsed={collapsed}
                             supplierLabel={getSupplierName(article.supplierId)}
                             orderNumber={(fullByStorage[key] || []).findIndex(a => a.id === article.id) + 1}
-                            onOrderNumberChange={(n) => setStorageNumber(key, article.id, n)}
+                            onOrderNumberChange={editable ? (n) => setStorageNumber(key, article.id, n) : undefined}
                           />
                         );
                       })}
@@ -1050,7 +1065,7 @@ export function OrderList({
       ) : (
       <div className="px-3 space-y-6 mt-2">
         <DndContext
-          sensors={sensors}
+          sensors={dragSensors}
           collisionDetection={closestCenter}
           onDragStart={() => setIsDraggingSupplier(true)}
           onDragCancel={() => setIsDraggingSupplier(false)}
@@ -1070,7 +1085,7 @@ export function OrderList({
                     supplierHasOrders={supplierHasOrders(supplierId)}
                     isSent={sentSuppliers.has(supplierId)}
                     onSend={() => { onSendEmail(supplierId); onMarkSent(supplierId); setMinimized(supplierId, true); }}
-                    onEdit={() => supplier && setEditingSupplier(supplier)}
+                    onEdit={() => editable && supplier && setEditingSupplier(supplier)}
                     collapsed={isDraggingSupplier}
                     minimized={minimizedSuppliers.has(supplierId) && !filter.trim()}
                     onToggleMinimized={() => setMinimized(supplierId, !minimizedSuppliers.has(supplierId))}
@@ -1081,7 +1096,7 @@ export function OrderList({
                   >
                     {arts.length > 0 && (
                       <DndContext
-                        sensors={sensors}
+                        sensors={dragSensors}
                         collisionDetection={closestCenter}
                         onDragStart={() => setDraggingArticleGroup(supplierId)}
                         onDragCancel={() => setDraggingArticleGroup(null)}
@@ -1103,7 +1118,7 @@ export function OrderList({
                                   hasEntry={hasOrderEntry(article.id)}
                                   storageTypes={storageTypes}
                                   updateOrder={updateOrder}
-                                  onEdit={() => setEditingArticle(article)}
+                                  onEdit={() => editable && setEditingArticle(article)}
                                   collapsed={articlesCollapsed}
                                 />
                               );
@@ -1113,10 +1128,12 @@ export function OrderList({
                       </DndContext>
                     )}
 
-                    <Button variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground w-full mt-1"
-                      onClick={() => setAddingArticleForSupplier(supplierId === '_none' ? '' : supplierId)}>
-                      <Plus className="w-3.5 h-3.5" /> Dodaj artikel
-                    </Button>
+                    {editable && (
+                      <Button variant="ghost" size="sm" className="gap-1 text-xs text-muted-foreground w-full mt-1"
+                        onClick={() => setAddingArticleForSupplier(supplierId === '_none' ? '' : supplierId)}>
+                        <Plus className="w-3.5 h-3.5" /> Dodaj artikel
+                      </Button>
+                    )}
                   </SortableSupplierSection>
                 </div>
               );

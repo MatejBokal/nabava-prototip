@@ -1,0 +1,154 @@
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Check, ChevronLeft, ClipboardList } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { SyncStatus } from '@/components/SyncStatus';
+import { OrderList } from '@/components/OrderList';
+import { queryClient, withPending } from '@/data/sync';
+import { keys, fetchArticles, fetchStorageTypes, fetchSuppliers } from '@/data/tables';
+import { deleteRequest, requestsKey, saveRequest, submitRequests, type RequestsData } from '@/data/departments';
+import { useDepartmentRequests, useOrganization } from '@/hooks/useDepartments';
+import { flushAllPending } from '@/hooks/useDebouncedUpdate';
+import { fmtQty } from '@/lib/recipes';
+import type { DepartmentRequest } from '@/lib/departmentRequests';
+import type { OrderEntry } from '@/types/nabavni';
+
+const noop = () => {};
+const noopAsync = async () => {};
+const latest = () => queryClient.getQueryData<RequestsData>(requestsKey)?.requests ?? [];
+const isOpen = (r: DepartmentRequest) => r.status !== 'ordered';
+/** Changed since the last "Oddaj" (a draft, or a submitted quantity typed over). */
+const isPending = (r: DepartmentRequest) =>
+  isOpen(r) && (r.status === 'draft' ? r.quantity > 0 : r.quantity !== r.submittedQuantity);
+
+/**
+ * A department's purchase list: the buyer's list, limited to the storages an admin picked for
+ * the department. Stock and quantities are filled in as usual; "Oddaj" hands them to the buyer.
+ */
+export function DepartmentView({ onBack }: { onBack: () => void }) {
+  const { myDepartments, isAdmin, storagesOf } = useOrganization();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const { requests } = useDepartmentRequests();
+  const { data: allArticles = [] } = useQuery({ queryKey: keys.articles, queryFn: withPending(keys.articles, fetchArticles) });
+  const { data: allStorages = [] } = useQuery({ queryKey: keys.storageTypes, queryFn: withPending(keys.storageTypes, fetchStorageTypes) });
+  const { data: suppliers = [] } = useQuery({ queryKey: keys.suppliers, queryFn: withPending(keys.suppliers, fetchSuppliers) });
+
+  const department = myDepartments.find(d => d.id === chosen) ?? myDepartments[0];
+  const storageIds = department ? storagesOf(department.id) : new Set<string>();
+  const storageTypes = allStorages.filter(s => storageIds.has(s.id));
+  const articles = allArticles.filter(a => a.storageId && storageIds.has(a.storageId));
+  const mine = requests.filter(r => r.departmentId === department?.id);
+  const open = useMemo(() => new Map(mine.filter(isOpen).map(r => [r.articleId, r])), [mine]);
+  const ordered = mine.filter(r => !isOpen(r));
+  const pending = mine.filter(isPending).length;
+
+  // The list works with order entries; here they are the department's requests.
+  const openLatest = (articleId: string) =>
+    latest().find(r => r.departmentId === department?.id && r.articleId === articleId && isOpen(r));
+  const getOrder = (articleId: string): OrderEntry => {
+    const r = open.get(articleId);
+    return { articleId, currentStock: r?.currentStock ?? 0, manualOrderQty: r && (r.quantity > 0 || r.currentStock != null) ? r.quantity : null };
+  };
+  const hasOrderEntry = (articleId: string) => getOrder(articleId).manualOrderQty !== null;
+  const updateOrder = (articleId: string, updates: Partial<OrderEntry>) => {
+    if (!department) return;
+    const r = openLatest(articleId);
+    if (updates.manualOrderQty === null) {
+      // Emptied: a draft just goes; a submitted one is withdrawn on the next "Oddaj".
+      if (r?.status === 'draft') deleteRequest({ id: r.id });
+      else if (r) saveRequest({ ...r, quantity: 0, currentStock: null });
+      return;
+    }
+    const quantity = updates.manualOrderQty ?? r?.quantity ?? 0;
+    const currentStock = updates.currentStock ?? r?.currentStock ?? null;
+    if (r) saveRequest({ ...r, quantity, currentStock });
+    else if (quantity > 0 || updates.currentStock !== undefined) {
+      saveRequest({
+        id: crypto.randomUUID(), organizationId: department.organizationId, departmentId: department.id,
+        articleId, quantity, currentStock, submittedQuantity: null, status: 'draft',
+      });
+    }
+  };
+
+  const submit = () => {
+    flushAllPending(); // a value still being typed belongs to this submission
+    const items = latest()
+      .filter(r => r.departmentId === department?.id && isOpen(r))
+      .filter(r => r.status === 'draft' || r.quantity !== r.submittedQuantity)
+      .map(r => ({ id: r.id, quantity: r.quantity }));
+    if (items.length) submitRequests({ items, at: new Date().toISOString() });
+  };
+  const back = () => { flushAllPending(); onBack(); };
+  const choose = (id: string) => { flushAllPending(); setChosen(id); };
+  const articleOf = (id: string) => allArticles.find(a => a.id === id);
+
+  return (
+    <div className="max-w-lg mx-auto min-h-dvh bg-background">
+      <div className="px-4 pt-3 pb-2">
+        <Button variant="ghost" size="sm" onClick={back} className="gap-1 -ml-2"><ChevronLeft className="w-4 h-4" /> Nazaj na nabavo</Button>
+        <div className="flex items-center gap-2 mt-1">
+          <ClipboardList className="w-5 h-5 text-primary" />
+          <h1 className="text-xl font-bold">{department?.name ?? 'Oddelek'}</h1>
+        </div>
+        {myDepartments.length > 1 && (
+          <div className="flex gap-1 overflow-x-auto mt-2">
+            {myDepartments.map(d => (
+              <Button key={d.id} size="sm" variant={d.id === department?.id ? 'default' : 'secondary'} onClick={() => choose(d.id)}>{d.name}</Button>
+            ))}
+          </div>
+        )}
+        {pending > 0 && <p className="text-xs text-muted-foreground mt-2">{pending} sprememb še ni oddanih. Nabava jih dobi, ko pritisneš Oddaj.</p>}
+      </div>
+
+      {department && storageTypes.length === 0 ? (
+        <p className="px-4 py-12 text-sm text-center text-muted-foreground">
+          {isAdmin ? 'Temu oddelku izberi skladišča v Nastavitvah, pri Oddelkih.' : 'Admin temu oddelku še ni izbral skladišč.'}
+        </p>
+      ) : department && (
+        <OrderList
+          key={department.id}
+          category={`oddelek-${department.id}`}
+          department={{ pending, onSubmit: submit }}
+          articles={articles}
+          suppliers={suppliers}
+          storageTypes={storageTypes}
+          getOrder={getOrder}
+          hasOrderEntry={hasOrderEntry}
+          updateOrder={updateOrder}
+          addStorageType={noopAsync}
+          deleteStorageType={noopAsync}
+          updateArticle={noop}
+          addArticle={noop}
+          deleteArticle={noop}
+          reorderArticles={noop}
+          reorderArticlesByStorage={noop}
+          addSupplier={noop}
+          updateSupplier={noop}
+          deleteSupplier={noop}
+          reorderSuppliers={noop}
+          onSendEmail={noop}
+          onClearOrders={noop}
+          sentSuppliers={new Set()}
+          onMarkSent={noop}
+        />
+      )}
+
+      {ordered.length > 0 && (
+        <section className="px-3 pb-[calc(7rem+var(--safe-bottom))]">
+          <h2 className="text-lg font-bold text-primary mb-1">Že v naročilu</h2>
+          <p className="text-xs text-muted-foreground mb-1">Tega ni več mogoče spremeniti. Če rabiš še, vnesi novo količino zgoraj.</p>
+          {ordered.map(r => (
+            <div key={r.id} className="flex items-center gap-2 text-sm py-1">
+              <Check className="w-4 h-4 text-primary shrink-0" />
+              {articleOf(r.articleId)?.name}: {fmtQty(r.submittedQuantity ?? r.quantity)} {articleOf(r.articleId)?.unit}
+            </div>
+          ))}
+        </section>
+      )}
+
+      <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg z-30 pb-[var(--safe-bottom)]">
+        <SyncStatus />
+      </div>
+    </div>
+  );
+}
