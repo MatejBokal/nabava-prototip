@@ -43,6 +43,7 @@ export async function fetchArticles(): Promise<Article[]> {
     sortOrder: a.sort_order ?? 0,
     storageSortOrder: a.storage_sort_order ?? 0,
     category: (a.category as Category) || 'hrana',
+    storageId: a.storage_id,
   }));
 }
 

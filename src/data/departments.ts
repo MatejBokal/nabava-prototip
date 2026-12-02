@@ -6,20 +6,26 @@ import { check, ensureSession } from './errors';
 
 export interface Member { organizationId: string; userId: string; role: 'admin' | 'member'; departmentId: string | null; actions: string[] }
 export interface Department { id: string; organizationId: string; name: string; sortOrder: number }
-export interface OrganizationData { members: Member[]; departments: Department[] }
+export interface DepartmentStorage { organizationId: string; departmentId: string; storageId: string }
+export interface OrganizationData { members: Member[]; departments: Department[]; departmentStorages: DepartmentStorage[] }
 export interface RequestsData { requests: DepartmentRequest[]; lines: RequestLine[] }
 
 export const organizationKey = ['organization'] as const;
 export const requestsKey = ['department_requests'] as const;
 
 export async function fetchOrganization(): Promise<OrganizationData> {
-  const [members, departments] = await Promise.all([
+  const [members, departments, storages] = await Promise.all([
     supabase.from('organization_members').select('*'),
     supabase.from('departments').select('*').order('sort_order').order('created_at'),
+    supabase.from('department_storages').select('*'),
   ]);
   check(members);
   check(departments);
+  check(storages);
   return {
+    departmentStorages: (storages.data ?? []).map(s => ({
+      organizationId: s.organization_id, departmentId: s.department_id, storageId: s.storage_id,
+    })),
     members: (members.data ?? []).map(x => ({
       organizationId: x.organization_id, userId: x.user_id, role: x.role as Member['role'],
       departmentId: x.department_id, actions: x.actions,
@@ -42,6 +48,7 @@ export async function fetchRequests(): Promise<RequestsData> {
       id: r.id, organizationId: r.organization_id, departmentId: r.department_id, articleId: r.article_id,
       quantity: Number(r.quantity),
       submittedQuantity: r.submitted_quantity === null ? null : Number(r.submitted_quantity),
+      currentStock: r.current_stock === null ? null : Number(r.current_stock),
       status: r.status as DepartmentRequest['status'],
     })),
     lines: (lines.data ?? []).map(l => ({
@@ -82,7 +89,13 @@ export const deleteDepartment = defineMutation<{ id: string }>({
     check(await supabase.from('departments').delete().eq('id', id));
   },
   apply: [
-    { key: organizationKey, fn: (o: OrganizationData, { id }) => departments(list => list.filter(x => x.id !== id))(o) },
+    {
+      key: organizationKey,
+      fn: (o: OrganizationData, { id }) => ({
+        ...departments(list => list.filter(x => x.id !== id))(o),
+        departmentStorages: o.departmentStorages.filter(s => s.departmentId !== id),
+      }),
+    },
     { key: requestsKey, fn: (d: RequestsData, { id }) => requests(list => list.filter(r => r.departmentId !== id))(d) },
   ],
 });
@@ -93,13 +106,34 @@ export const saveRequest = defineMutation<DepartmentRequest>({
   run: async r => {
     await ensureSession();
     check(await supabase.from('department_requests').upsert({
-      id: r.id, organization_id: r.organizationId, department_id: r.departmentId, article_id: r.articleId, quantity: r.quantity,
+      id: r.id, organization_id: r.organizationId, department_id: r.departmentId, article_id: r.articleId,
+      quantity: r.quantity, current_stock: r.currentStock ?? null,
     }));
   },
   apply: [{
     key: requestsKey,
-    fn: (d: RequestsData, r) => requests(list =>
-      list.some(x => x.id === r.id) ? list.map(x => (x.id === r.id ? { ...x, quantity: r.quantity } : x)) : [...list, r])(d),
+    fn: (d: RequestsData, r) => requests(list => list.some(x => x.id === r.id)
+      ? list.map(x => (x.id === r.id && x.status !== 'ordered' ? { ...x, quantity: r.quantity, currentStock: r.currentStock ?? null } : x))
+      : [...list, r])(d),
+  }],
+});
+
+/** Which storages' articles a department's list shows. Sets (not toggles), so replaying is harmless. */
+export const setDepartmentStorage = defineMutation<DepartmentStorage & { on: boolean }>({
+  name: 'departmentStorages.set',
+  run: async ({ organizationId, departmentId, storageId, on }) => {
+    await ensureSession();
+    check(on
+      ? await supabase.from('department_storages').upsert(
+        { organization_id: organizationId, department_id: departmentId, storage_id: storageId }, { ignoreDuplicates: true })
+      : await supabase.from('department_storages').delete().eq('department_id', departmentId).eq('storage_id', storageId));
+  },
+  apply: [{
+    key: organizationKey,
+    fn: (o: OrganizationData, { organizationId, departmentId, storageId, on }) => {
+      const rest = o.departmentStorages.filter(s => s.departmentId !== departmentId || s.storageId !== storageId);
+      return { ...o, departmentStorages: on ? [...rest, { organizationId, departmentId, storageId }] : rest };
+    },
   }],
 });
 

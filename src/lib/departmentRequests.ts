@@ -9,6 +9,8 @@ export interface DepartmentRequest {
   quantity: number;
   /** What it last submitted ("Oddaj"); only this reaches the buyer. */
   submittedQuantity: number | null;
+  /** Stock the department counted (shown again in its list); not used by the buyer. */
+  currentStock?: number | null;
   status: 'draft' | 'submitted' | 'ordered';
 }
 

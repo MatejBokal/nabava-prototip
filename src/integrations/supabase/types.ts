@@ -154,6 +154,7 @@ export type Database = {
           article_id: string
           quantity: number
           submitted_quantity: number | null
+          current_stock: number | null
           status: string
           created_by: string | null
           submitted_at: string | null
@@ -167,6 +168,7 @@ export type Database = {
           article_id: string
           quantity: number
           submitted_quantity?: number | null
+          current_stock?: number | null
           status?: string
           created_by?: string | null
           submitted_at?: string | null
@@ -180,11 +182,30 @@ export type Database = {
           article_id?: string
           quantity?: number
           submitted_quantity?: number | null
+          current_stock?: number | null
           status?: string
           created_by?: string | null
           submitted_at?: string | null
           ordered_at?: string | null
           created_at?: string
+        }
+        Relationships: []
+      }
+      department_storages: {
+        Row: {
+          organization_id: string
+          department_id: string
+          storage_id: string
+        }
+        Insert: {
+          organization_id: string
+          department_id: string
+          storage_id: string
+        }
+        Update: {
+          organization_id?: string
+          department_id?: string
+          storage_id?: string
         }
         Relationships: []
       }

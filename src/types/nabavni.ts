@@ -32,6 +32,8 @@ export interface Article {
   sortOrder: number;
   storageSortOrder: number;
   category: Category;
+  /** The storage the database links this article to (by its storage name); unknown until loaded. */
+  storageId?: string | null;
 }
 
 export interface OrderEntry {
