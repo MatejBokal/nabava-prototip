@@ -5,9 +5,10 @@ import { useMemo } from 'react';
 import { useRecipes, RecipeDemandContext } from '@/hooks/useRecipes';
 import { isIOS, smsHref } from '@/lib/device';
 import { computeRecipeDemand, finalOrderQty, fmtQty } from '@/lib/recipes';
-import { addRequestDemand, linesForSend, newOrderRound } from '@/lib/departmentRequests';
+import { addRequestDemand, linesForSend, newOrderRound, unlinkedNeeds } from '@/lib/departmentRequests';
+import { IngredientLinks } from '@/components/IngredientLinks';
 import { markOrdered, startNewRound } from '@/data/departments';
-import { useDepartmentRequests, useOrganization } from '@/hooks/useDepartments';
+import { useDepartmentRequests, useIngredientLinks, useOrganization } from '@/hooks/useDepartments';
 import { DepartmentView } from '@/components/DepartmentView';
 
 import { useCategories } from '@/hooks/useCategories';
@@ -40,13 +41,17 @@ function CategoryOrderList({ category }: { category: Category }) {
   const [sentSuppliers, setSentSuppliers] = useState<Set<string>>(new Set());
   const [mailToSend, setMailToSend] = useState<MailMessage | null>(null);
   const { recipes, exclusions, articles: allArticles, toggleExclusion, clearExclusions } = useRecipes();
-  const { departments } = useOrganization();
-  const { requests, lines: requestLines } = useDepartmentRequests();
+  const { departments, organizationId, canLink } = useOrganization();
+  const { requests, lines: requestLines, needs } = useDepartmentRequests();
+  const links = useIngredientLinks();
+  // Department plans reach the buyer as computed raw materials, through the links to articles.
+  const needsCtx = useMemo(() => ({ recipes, needs, links }), [recipes, needs, links]);
+  const unlinked = useMemo(() => (canLink ? unlinkedNeeds(needsCtx, requests) : []), [canLink, needsCtx, requests]);
   const demand = useMemo(() => {
     const q = new Map(orders.map(o => [o.articleId, o.manualOrderQty ?? 0]));
     const own = computeRecipeDemand(recipes, id => q.get(id) ?? 0, exclusions);
-    return addRequestDemand(own, recipes, requests, requestLines, exclusions);
-  }, [orders, recipes, exclusions, requests, requestLines]);
+    return addRequestDemand(own, needsCtx, requests, requestLines, exclusions);
+  }, [orders, recipes, exclusions, requests, requestLines, needsCtx]);
   const ctx = useMemo(() => ({
     demand, exclusions, toggleExclusion,
     articleName: (id: string) => allArticles.find(a => a.id === id)?.name ?? '',
@@ -79,7 +84,7 @@ function CategoryOrderList({ category }: { category: Category }) {
     if (orderLines.length === 0) return;
 
     const canSend = supplier.contactMethod === 'sms' ? supplier.phone || supplier.email : supplier.email;
-    const covered = linesForSend(recipes, requests, requestLines, exclusions, new Set(supplierArticles.map(a => a.id)));
+    const covered = linesForSend(needsCtx, requests, requestLines, exclusions, new Set(supplierArticles.map(a => a.id)));
     if (canSend && covered.length) markOrdered({ lines: covered, at: new Date().toISOString() });
 
     const template = getTemplate(supplierId);
@@ -102,7 +107,7 @@ function CategoryOrderList({ category }: { category: Category }) {
   };
 
   const handleClearOrders = () => {
-    const round = newOrderRound(recipes, requests, requestLines, exclusions);
+    const round = newOrderRound(needsCtx, requests, requestLines, exclusions);
     if (round.remove.length || round.keep.length) startNewRound(round);
     clearOrders();
     clearExclusions();
@@ -115,6 +120,10 @@ function CategoryOrderList({ category }: { category: Category }) {
 
   return (
     <RecipeDemandContext.Provider value={ctx}>
+    {canLink && organizationId && (
+      <IngredientLinks organizationId={organizationId} unlinked={unlinked} links={links} articles={allArticles}
+        departmentName={id => departments.find(d => d.id === id)?.name ?? 'Oddelek'} />
+    )}
     <OrderList
       articles={articles}
       suppliers={suppliers}
