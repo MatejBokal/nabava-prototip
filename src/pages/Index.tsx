@@ -12,6 +12,7 @@ import { useDepartmentRequests, useIngredientLinks, useOrganization } from '@/ho
 import { DepartmentView } from '@/components/DepartmentView';
 
 import { useCategories } from '@/hooks/useCategories';
+import { usePermissions } from '@/hooks/usePermissions';
 import { OrderList } from '@/components/OrderList';
 import { MailAppSheet } from '@/components/MailAppSheet';
 import { MailMessage, mailLink } from '@/lib/mailLinks';
@@ -33,9 +34,13 @@ import {
 } from '@/components/ui/alert-dialog';
 
 function CategoryOrderList({ category }: { category: Category }) {
+  const perms = usePermissions();
   const { suppliers, loaded: suppliersLoaded, addSupplier, updateSupplier, deleteSupplier, reorderSuppliers } = useSuppliers(category);
-  const { articles, loaded: articlesLoaded, addArticle, updateArticle, deleteArticle, reorderArticles, reorderArticlesByStorage } = useArticles(category);
-  const { storageTypes, addStorageType, deleteStorageType, reorderStorageTypes } = useStorageTypes(category);
+  const { articles: areaArticles, loaded: articlesLoaded, addArticle, updateArticle, deleteArticle, reorderArticles, reorderArticlesByStorage } = useArticles(category);
+  const { storageTypes: areaStorages, addStorageType, deleteStorageType, reorderStorageTypes } = useStorageTypes(category);
+  // Members limited to some storages see only those; admins and unlimited members see all.
+  const articles = useMemo(() => areaArticles.filter(a => perms.seesStorage(a.storageId)), [areaArticles, perms]);
+  const storageTypes = useMemo(() => areaStorages.filter(t => perms.seesStorage(t.id)), [areaStorages, perms]);
   const { orders, getOrder, hasOrderEntry, getOrderLatest, hasOrderEntryLatest, updateOrder, clearOrders, flushOrderWrites } = useOrders();
   const { getTemplate } = useEmailTemplates();
   const [sentSuppliers, setSentSuppliers] = useState<Set<string>>(new Set());
@@ -148,6 +153,7 @@ function CategoryOrderList({ category }: { category: Category }) {
       onClearOrders={handleClearOrders}
       sentSuppliers={sentSuppliers}
       onMarkSent={(id) => setSentSuppliers(prev => new Set(prev).add(id))}
+      permissions={{ edit: perms.can('edit'), send: perms.can('send'), newOrder: perms.can('new_order'), stock: perms.can('stock') }}
     />
     <MailAppSheet message={mailToSend} onClose={() => setMailToSend(null)} />
     </RecipeDemandContext.Provider>
@@ -157,7 +163,9 @@ function CategoryOrderList({ category }: { category: Category }) {
 const Index = () => {
   const [view, setView] = useState<'order' | 'settings' | 'department'>('order');
   const { myDepartments } = useOrganization();
-  const { categories, addCategory, removeCategory } = useCategories();
+  const perms = usePermissions();
+  const { categories: allCategories, addCategory, removeCategory, canEdit: canEditCategories } = useCategories();
+  const categories = allCategories.filter(c => perms.seesCategory(c.value));
   const [activeCategory, setActiveCategory] = useState<Category>(categories[0]?.value ?? 'hrana');
   const { getTemplate, upsertTemplate, deleteTemplate } = useEmailTemplates();
   const [editingCategories, setEditingCategories] = useState(false);
@@ -169,7 +177,11 @@ const Index = () => {
     setActiveCategory(categories[0].value);
   }
 
-  if (view === 'department') return <DepartmentView onBack={() => setView('order')} />;
+  // Someone without a purchase list of their own works only in their department.
+  const departmentOnly = perms.loaded && categories.length === 0;
+  if (view === 'department' || (departmentOnly && myDepartments.length > 0 && view !== 'settings')) {
+    return <DepartmentView onBack={departmentOnly ? () => setView('settings') : () => setView('order')} backLabel={departmentOnly ? 'Nastavitve' : undefined} />;
+  }
 
   if (view === 'settings') {
     return (
@@ -194,6 +206,20 @@ const Index = () => {
   };
 
   const pendingRemoveLabel = categories.find(c => c.value === pendingRemove)?.label ?? '';
+
+  if (departmentOnly) {
+    return (
+      <div className="max-w-lg mx-auto min-h-dvh bg-background px-6 py-16 text-center space-y-4">
+        <ShoppingCart className="w-8 h-8 text-primary mx-auto" />
+        <p className="text-sm text-muted-foreground">
+          {perms.outsider
+            ? 'Tvoj račun še ni dodan v podjetje. Prosi admina, da te doda med člane.'
+            : 'Admin ti še ni dal dostopa do nobenega področja ali oddelka.'}
+        </p>
+        <Button variant="outline" size="sm" onClick={() => setView('settings')} className="gap-2"><Settings className="w-4 h-4" /> Nastavitve in odjava</Button>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-lg mx-auto min-h-dvh bg-background">
@@ -251,6 +277,7 @@ const Index = () => {
               )}
             </div>
           </div>
+          {canEditCategories && (
           <Button
             variant={editingCategories ? 'default' : 'ghost'}
             size="icon"
@@ -260,6 +287,7 @@ const Index = () => {
           >
             {editingCategories ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
           </Button>
+          )}
           {myDepartments.length > 0 && (
             <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => setView('department')} title="Potrebe oddelka">
               <ClipboardList className="w-5 h-5" />

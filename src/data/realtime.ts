@@ -3,6 +3,7 @@ import { queryClient } from './sync';
 import { keys } from './tables';
 import { linksKey, organizationKey, requestsKey } from './departments';
 import { recipesKey } from './recipes';
+import { categoriesKey } from './members';
 
 /** Which cached query each table's changes (by other people) should reload. */
 const TABLES: Record<string, readonly string[]> = {

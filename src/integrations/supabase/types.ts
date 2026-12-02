@@ -225,6 +225,7 @@ export type Database = {
           value: string
           label: string
           sort_order: number
+          archived: boolean
           created_at: string
         }
         Insert: {
@@ -233,6 +234,7 @@ export type Database = {
           value: string
           label: string
           sort_order?: number
+          archived?: boolean
           created_at?: string
         }
         Update: {
@@ -241,6 +243,7 @@ export type Database = {
           value?: string
           label?: string
           sort_order?: number
+          archived?: boolean
           created_at?: string
         }
         Relationships: []
@@ -724,7 +727,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      member_directory: {
+        Args: { org: string }
+        Returns: { user_id: string; email: string; last_sign_in_at: string | null }[]
+      }
+      add_member_by_email: {
+        Args: { org: string; member_email: string }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

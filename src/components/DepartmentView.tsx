@@ -30,7 +30,7 @@ const isPending = (r: DepartmentRequest) =>
  * A department's purchase list: the buyer's list, limited to the storages an admin picked for
  * the department. Stock and quantities are filled in as usual; "Oddaj" hands them to the buyer.
  */
-export function DepartmentView({ onBack }: { onBack: () => void }) {
+export function DepartmentView({ onBack, backLabel = 'Nazaj na nabavo' }: { onBack: () => void; backLabel?: string }) {
   const { myDepartments, isAdmin, storagesOf } = useOrganization();
   const [chosen, setChosen] = useState<string | null>(null);
   const [tab, setTab] = useState<'plan' | 'list' | 'recipes'>('plan');
@@ -120,7 +120,7 @@ export function DepartmentView({ onBack }: { onBack: () => void }) {
   return (
     <div className="max-w-lg mx-auto min-h-dvh bg-background">
       <div className="px-4 pt-3 pb-2">
-        <Button variant="ghost" size="sm" onClick={back} className="gap-1 -ml-2"><ChevronLeft className="w-4 h-4" /> Nazaj na nabavo</Button>
+        <Button variant="ghost" size="sm" onClick={back} className="gap-1 -ml-2"><ChevronLeft className="w-4 h-4" /> {backLabel}</Button>
         <div className="flex items-center gap-2 mt-1">
           <ClipboardList className="w-5 h-5 text-primary" />
           <h1 className="text-xl font-bold">{department?.name ?? 'Oddelek'}</h1>

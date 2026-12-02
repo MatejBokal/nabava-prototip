@@ -3,10 +3,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 const role = vi.hoisted(() => ({ value: 'admin' }));
+const saved = vi.hoisted(() => ({ categories: [] as Record<string, unknown>[] }));
 vi.mock('@/lib/currentUser', () => ({ currentUserId: () => 'me', currentUserEmail: () => 'ana@example.com' }));
 vi.mock('@/integrations/supabase/client', () => {
   const rows: Record<string, () => unknown[]> = {
     organization_members: () => [{ organization_id: 'o', user_id: 'me', role: role.value, department_id: null, actions: [] }],
+    categories: () => [{ id: 'c1', organization_id: 'o', value: 'hrana', label: 'Hrana', sort_order: 0, archived: false }, ...saved.categories],
     suppliers: () => [
       { id: 'a', name: 'Mesar', category: 'hrana', email: '', phone: '', contact_method: 'email', sort_order: 0 },
       { id: 'b', name: 'Vinar', category: 'pijaca', email: '', phone: '', contact_method: 'email', sort_order: 0 },
@@ -14,10 +16,10 @@ vi.mock('@/integrations/supabase/client', () => {
   };
   const from = (table: string) => {
     const b: Record<string, unknown> = {};
-    Object.assign(b, { select: () => b, order: () => b, then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: rows[table]?.() ?? [], error: null }).then(ok) });
+    Object.assign(b, { select: () => b, order: () => b, upsert: (row: Record<string, unknown>) => { saved.categories.push(row); return b; }, then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: rows[table]?.() ?? [], error: null }).then(ok) });
     return b;
   };
-  return { supabase: { from, auth: { signOut: vi.fn() } } };
+  return { supabase: { from, rpc: async () => ({ data: [], error: null }), auth: { signOut: vi.fn(), getSession: async () => ({ data: { session: {} }, error: null }) } } };
 });
 const method = (value: unknown) => ({ value, enumerable: false });
 const storage: Record<string, string> = Object.create({}, {
@@ -44,7 +46,7 @@ const open = () => render(
   </QueryClientProvider>,
 );
 
-beforeEach(() => { queryClient.clear(); role.value = 'admin'; });
+beforeEach(() => { queryClient.clear(); role.value = 'admin'; saved.categories = []; });
 afterEach(cleanup);
 
 describe('settings', () => {
@@ -75,8 +77,25 @@ describe('settings', () => {
   it('an area added here shows on the bottom bar at once', async () => {
     open();
     fireEvent.click(await screen.findByText('Področja'));
+    await screen.findByText('Hrana', { selector: 'span' });
     fireEvent.change(screen.getByPlaceholderText('Novo področje'), { target: { value: 'Čistila' } });
     fireEvent.click(screen.getByLabelText('Dodaj področje'));
-    expect(screen.getByTestId('bar').textContent).toContain('Čistila');
+    await vi.waitFor(() => expect(screen.getByTestId('bar').textContent).toContain('Čistila'));
+    await vi.waitFor(() => expect(saved.categories).toMatchObject([{ value: 'cistila', label: 'Čistila', organization_id: 'o' }]));
+  });
+});
+
+describe('members', () => {
+  it('admins open Člani in pravice; members do not see it', async () => {
+    open();
+    fireEvent.click(await screen.findByText('Člani in pravice'));
+    await screen.findByText('Dodaj člana');
+    cleanup();
+    queryClient.clear();
+    role.value = 'member';
+    open();
+    await screen.findByText('Moj račun');
+    expect(screen.queryByText('Člani in pravice')).toBeNull();
+    expect(screen.queryByText('Področja')).toBeNull();
   });
 });

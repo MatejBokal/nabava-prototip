@@ -1,4 +1,4 @@
-# Organizacija, admini, vabila in pravice (načrt z odločitvami, 1. korak zgrajen)
+# Organizacija, admini, vabila in pravice (načrt z odločitvami, 1. in 2. korak zgrajena)
 
 Spodaj je, kaj želimo, kaj v bazi danes to preprečuje, v kakšnem vrstnem redu gradimo in kaj je že odločeno.
 
@@ -53,6 +53,13 @@ Od 1. 12. 2026 jih lahko naredi kdorkoli od naju (glej `CLAUDE.md`), migracije z
 2. Aplikacija: upravljanje članov, prikaz po pravicah, vnos oddelka, razčlenitev pri nabavniku.
 3. Povabila in stran za geslo.
 4. Zamenjava pravil v bazi. **Pred tem Jaka obvesti Mateja, da naredi varnostno kopijo baze** (samo Matej ima geslo za bazo). Pred zamenjavo še preizkus s testnim računom, ki vidi samo eno skladišče. Povabila novim ljudem šele po tem koraku.
+
+### Stanje (2. 12. 2026)
+
+- **1. korak** zgrajen (#19).
+- **2. korak** zgrajen: oddelki in nabavni list oddelka z »Oddaj« (#20), recepti in plan pripravljalnice s povezavami sestavin (#22, glej docs/plans/recepti-pripravljalnice-2026-12-02.md), nastavitve po sklopih (#21), člani in pravice v aplikaciji ter področja v bazi (#23). Admin doda obstoječi račun z e-naslovom (funkcija add_member_by_email); kdo je član, se vidi v aplikaciji (Nastavitve, Člani in pravice).
+- **Naslednje:** 3. korak (povabila po e-pošti in stran za geslo), nato 4. korak (zamenjava pravil v bazi, pred tem Matejeva varnostna kopija in izrecna potrditev).
+- Do 4. koraka pravice veljajo samo v aplikaciji: kdor pozna API, še vedno pride do vseh podatkov. Novih ljudi zato še ne vabimo.
 
 ### Opombe po 1. koraku (za 2. korak in naprej)
 
