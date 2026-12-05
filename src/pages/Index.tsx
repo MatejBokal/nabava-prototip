@@ -111,11 +111,12 @@ function CategoryOrderList({ category }: { category: Category }) {
     }
   };
 
-  const handleClearOrders = () => {
+  /** "Nova nabava": clears the user's own entries in the storages they see (every user has their own list). */
+  const handleClearOrders = (articleIds: string[]) => {
     const round = newOrderRound(needsCtx, requests, requestLines, exclusions);
     if (round.remove.length || round.keep.length) startNewRound(round);
-    clearOrders();
-    clearExclusions();
+    clearOrders(articleIds);
+    clearExclusions(articleIds);
     setSentSuppliers(new Set());
   };
 

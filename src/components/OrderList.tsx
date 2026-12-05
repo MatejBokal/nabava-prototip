@@ -78,7 +78,8 @@ interface OrderListProps {
   deleteSupplier: (id: string) => void;
   reorderSuppliers: (orderedIds: string[]) => void;
   onSendEmail: (supplierId: string) => void;
-  onClearOrders: () => void;
+  /** Clears the entries of these articles (the storages this user sees). */
+  onClearOrders: (articleIds: string[]) => void;
   sentSuppliers: Set<string>;
   onMarkSent: (supplierId: string) => void;
   category: string;
@@ -778,7 +779,7 @@ export function OrderList({
   const handleClearAll = () => {
     setMinimizedSuppliers(new Set());
     try { localStorage.removeItem(`nabavni-min-${category}`); } catch { /* ignore */ }
-    onClearOrders();
+    onClearOrders(articles.filter(a => !hiddenStorages.has(storageIdOf(a))).map(a => a.id));
   };
 
   // Order supplier keys by supplier sortOrder
@@ -960,7 +961,7 @@ export function OrderList({
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>Nova nabava?</AlertDialogTitle>
-                <AlertDialogDescription>Vsi vnosi zalog in ročnih naročil bodo pobrisani.</AlertDialogDescription>
+                <AlertDialogDescription>Pobrisani bodo tvoji vnosi zalog in ročnih naročil v skladiščih, ki jih vidiš. Skrita skladišča ostanejo, drugi uporabniki pa imajo svoje sezname.</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Prekliči</AlertDialogCancel>

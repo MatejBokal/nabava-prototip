@@ -31,7 +31,7 @@ vi.mock('@/integrations/supabase/client', () => {
 });
 
 import { queryClient, withPending, resumePendingWrites, persistOptions, pendingWriteCount } from './sync';
-import { saveOrder, removeOrder, clearOrders, upsertOrder, reorderList } from './mutations';
+import { saveOrder, removeOrder, clearOrders, clearOrdersFor, chunks, upsertOrder, reorderList } from './mutations';
 import { keys } from './tables';
 import { isTransientStatus } from './errors';
 import { changesLabel } from '@/lib/changesLabel';
@@ -70,9 +70,9 @@ describe('offline queue', () => {
     onlineManager.setOnline(true);
     await vi.waitFor(() => expect(pendingWriteCount()).toBe(0));
     expect(net.calls).toEqual([
-      'orders.upsert:{"article_id":"a","current_stock":1,"manual_order_qty":5}',
-      'orders.upsert:{"article_id":"b","current_stock":1,"manual_order_qty":2}',
-      'orders.delete:""',
+      'user_orders.upsert:{"article_id":"a","current_stock":1,"manual_order_qty":5}',
+      'user_orders.upsert:{"article_id":"b","current_stock":1,"manual_order_qty":2}',
+      'user_orders.delete:""',
     ]);
   });
 
@@ -108,6 +108,17 @@ describe('offline queue', () => {
     expect(await load()).toEqual([order('c', 4)]);
   });
 
+  it('"Nova nabava" clears only the given articles of the user\'s own entries', async () => {
+    queryClient.setQueryData(keys.orders, [order('a', 1), order('b', 2), order('c', 3)]);
+    await clearOrdersFor({ articleIds: ['a', 'c'] });
+    expect(orders()).toEqual([order('b', 2)]);
+    await vi.waitFor(() => expect(net.calls).toEqual(['user_orders.delete:""']));
+  });
+
+  it('clears a long list in several requests', () => {
+    expect(chunks(Array.from({ length: 250 }, (_, i) => i)).map(c => c.length)).toEqual([100, 100, 50]);
+  });
+
   it('survives a restart: queued changes are stored and resume after restore', async () => {
     onlineManager.setOnline(false);
     await saveOrder(order('z', 8));
@@ -122,7 +133,7 @@ describe('offline queue', () => {
     onlineManager.setOnline(true);
     resumePendingWrites();
     await vi.waitFor(() => expect(pendingWriteCount()).toBe(0));
-    expect(net.calls).toEqual(['orders.upsert:{"article_id":"z","current_stock":1,"manual_order_qty":8}']);
+    expect(net.calls).toEqual(['user_orders.upsert:{"article_id":"z","current_stock":1,"manual_order_qty":8}']);
   });
 
   it('restored changes resume even if they were mid-retry (not paused) when stored', async () => {

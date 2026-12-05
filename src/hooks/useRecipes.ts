@@ -30,7 +30,7 @@ export function useRecipes() {
     const current = queryClient.getQueryData<RecipesData>(keys.recipes)?.exclusions ?? [];
     return m.setExclusion({ articleId, excluded: !current.includes(articleId) });
   };
-  const clearExclusions = () => m.clearExclusions({});
+  const clearExclusions = (articleIds: string[]) => (articleIds.length ? m.clearExclusionsFor({ articleIds }) : Promise.resolve());
 
   return { recipes: data.recipes, exclusions, articles, addRecipe, updateRecipe, deleteRecipe, toggleExclusion, clearExclusions };
 }

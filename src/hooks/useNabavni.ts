@@ -70,7 +70,8 @@ export function useOrders() {
     return m.saveOrder(merged);
   }, [removeOrder]);
 
-  const clearOrders = () => m.clearOrders({});
+  /** Clears the user's own entries of these articles; entries in their hidden storages stay. */
+  const clearOrders = (articleIds: string[]) => (articleIds.length ? m.clearOrdersFor({ articleIds }) : Promise.resolve());
 
   /** Give queued changes a moment to reach the database (returns at once when offline). */
   const flushOrderWrites = useCallback(() => waitForSync(), []);

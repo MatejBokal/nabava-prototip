@@ -148,7 +148,7 @@ export const reorderArticlesByStorage = defineMutation<{ orderedIds: string[] }>
   }],
 });
 
-// --- orders ------------------------------------------------------------------------------------
+// --- orders: each user's own entries (user_orders; the database keeps them per user) ----------
 
 export function upsertOrder(list: OrderEntry[], entry: OrderEntry): OrderEntry[] {
   return list.some(o => o.articleId === entry.articleId)
@@ -158,23 +158,35 @@ export function upsertOrder(list: OrderEntry[], entry: OrderEntry): OrderEntry[]
 
 export const saveOrder = defineMutation<OrderEntry>({
   name: 'orders.save',
-  run: o => write(() => supabase.from('orders').upsert(
+  run: o => write(() => supabase.from('user_orders').upsert(
     { article_id: o.articleId, current_stock: o.currentStock, manual_order_qty: o.manualOrderQty },
-    { onConflict: 'article_id' },
+    { onConflict: 'user_id,article_id' }, // user_id: the logged-in user (database default)
   )),
   apply: [{ key: keys.orders, fn: upsertOrder }],
 });
 
 export const removeOrder = defineMutation<{ articleId: string }>({
   name: 'orders.remove',
-  run: ({ articleId }) => write(() => supabase.from('orders').delete().eq('article_id', articleId)),
+  run: ({ articleId }) => write(() => supabase.from('user_orders').delete().eq('article_id', articleId)),
   apply: [{ key: keys.orders, fn: (list: OrderEntry[], { articleId }) => list.filter(o => o.articleId !== articleId) }],
 });
 
 export const clearOrders = defineMutation<Record<string, never>>({
   name: 'orders.clear',
-  run: () => write(() => supabase.from('orders').delete().neq('id', ALL_ROWS)),
+  run: () => write(() => supabase.from('user_orders').delete().neq('id', ALL_ROWS)),
   apply: [{ key: keys.orders, fn: () => [] }],
+});
+
+/** Ids per request, so a long list of articles never makes a too-long address. */
+const CHUNK = 100;
+export const chunks = <T,>(list: T[]): T[][] =>
+  Array.from({ length: Math.ceil(list.length / CHUNK) }, (_, i) => list.slice(i * CHUNK, (i + 1) * CHUNK));
+
+/** Clears the user's entries of only these articles (the storages they see). */
+export const clearOrdersFor = defineMutation<{ articleIds: string[] }>({
+  name: 'orders.clearArticles',
+  run: ({ articleIds }) => writeAll(chunks(articleIds).map(ids => () => supabase.from('user_orders').delete().in('article_id', ids))),
+  apply: [{ key: keys.orders, fn: (list: OrderEntry[], { articleIds }) => list.filter(o => !articleIds.includes(o.articleId)) }],
 });
 
 // --- email templates ---------------------------------------------------------------------------
@@ -287,6 +299,15 @@ export const clearExclusions = defineMutation<Record<string, never>>({
   name: 'recipes.clearExclusions',
   run: () => write(() => supabase.from('recipe_exclusions').delete().neq('article_id', ALL_ROWS)),
   apply: [{ key: keys.recipes, fn: (d: RecipesData) => ({ ...d, exclusions: [] }) }],
+});
+
+export const clearExclusionsFor = defineMutation<{ articleIds: string[] }>({
+  name: 'recipes.clearExclusionsFor',
+  run: ({ articleIds }) => writeAll(chunks(articleIds).map(ids => () => supabase.from('recipe_exclusions').delete().in('article_id', ids))),
+  apply: [{
+    key: keys.recipes,
+    fn: (d: RecipesData, { articleIds }) => ({ ...d, exclusions: d.exclusions.filter(id => !articleIds.includes(id)) }),
+  }],
 });
 
 // --- storages hidden by the user ----------------------------------------------------------------
