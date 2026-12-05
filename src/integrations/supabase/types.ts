@@ -630,6 +630,44 @@ export type Database = {
           },
         ]
       }
+      user_orders: {
+        Row: {
+          organization_id: string
+          user_id: string
+          article_id: string
+          created_at: string
+          current_stock: number
+          id: string
+          manual_order_qty: number | null
+        }
+        Insert: {
+          organization_id?: string
+          user_id?: string
+          article_id: string
+          created_at?: string
+          current_stock?: number
+          id?: string
+          manual_order_qty?: number | null
+        }
+        Update: {
+          organization_id?: string
+          user_id?: string
+          article_id?: string
+          created_at?: string
+          current_stock?: number
+          id?: string
+          manual_order_qty?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_orders_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recipe_exclusions: {
         Row: {
           organization_id: string

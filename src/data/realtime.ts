@@ -9,7 +9,7 @@ import { categoriesKey } from './members';
 const TABLES: Record<string, readonly string[]> = {
   suppliers: keys.suppliers,
   articles: keys.articles,
-  orders: keys.orders,
+  user_orders: keys.orders,
   email_templates: keys.emailTemplates,
   storage_types: keys.storageTypes,
   article_recipes: keys.recipes,

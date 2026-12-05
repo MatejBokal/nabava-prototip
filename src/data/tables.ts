@@ -48,7 +48,7 @@ export async function fetchArticles(): Promise<Article[]> {
 }
 
 export async function fetchOrders(): Promise<OrderEntry[]> {
-  const rows = ok(await supabase.from('orders').select('*'));
+  const rows = ok(await supabase.from('user_orders').select('*')); // only the user's own rows (RLS)
   return rows.map(o => ({
     articleId: o.article_id,
     currentStock: o.current_stock,
