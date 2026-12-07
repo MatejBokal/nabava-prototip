@@ -439,7 +439,7 @@ function AddSupplierDialog({
 function SortableArticleCard({
   article, order, calcQty, isActive, hasEntry,
   updateOrder, onEdit, storageTypes, collapsed, supplierLabel,
-  orderNumber, onOrderNumberChange, readOnlyQty = false,
+  orderNumber, onOrderNumberChange, readOnlyQty = false, dragEnabled = false,
 }: {
   article: Article;
   order: OrderEntry;
@@ -455,6 +455,8 @@ function SortableArticleCard({
   onOrderNumberChange?: (num: number) => void;
   /** Shows the quantity without letting it be changed. */
   readOnlyQty?: boolean;
+  /** Shows the drag handle; off unless the user switched on "Premikanje". */
+  dragEnabled?: boolean;
 }) {
   const {
     attributes, listeners, setNodeRef, transform, transition, isDragging,
@@ -505,12 +507,14 @@ function SortableArticleCard({
               className="w-8 h-6 mr-1 shrink-0 rounded border border-border bg-background text-center text-[11px] font-semibold text-muted-foreground px-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             />
           )}
-          <button {...attributes} {...listeners}
-            className="touch-none p-1 -ml-1 text-muted-foreground/50 hover:text-muted-foreground cursor-grab active:cursor-grabbing shrink-0"
-            aria-label="Povleci za premik"
-          >
-            <GripVertical className="w-4 h-4" />
-          </button>
+          {dragEnabled && (
+            <button {...attributes} {...listeners}
+              className="touch-none p-1 -ml-1 text-muted-foreground/50 hover:text-muted-foreground cursor-grab active:cursor-grabbing shrink-0"
+              aria-label="Povleci za premik"
+            >
+              <GripVertical className="w-4 h-4" />
+            </button>
+          )}
           {/* Unit and target flow inline after the name so the name gets the full width and wraps at spaces */}
           <button className={`text-left cursor-pointer min-w-0 flex-1 leading-snug ${isCollapsed ? 'truncate' : 'break-words'}`} onClick={onEdit}>
             <span className="font-medium text-sm hover:underline decoration-dashed underline-offset-2">{article.name}</span>
@@ -591,7 +595,7 @@ function SortableArticleCard({
 /* ─── Sortable supplier section ─── */
 function SortableSupplierSection({
   id, supplier, supplierHasOrders, isSent, onSend, onEdit, children, collapsed,
-  minimized, onToggleMinimized, summary,
+  minimized, onToggleMinimized, summary, dragEnabled = false,
 }: {
   id: string;
   supplier: Supplier | undefined;
@@ -604,6 +608,7 @@ function SortableSupplierSection({
   minimized: boolean;
   onToggleMinimized: () => void;
   summary: string;
+  dragEnabled?: boolean;
 }) {
   const sortable = useSortable({ id, disabled: !supplier });
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = sortable;
@@ -625,7 +630,7 @@ function SortableSupplierSection({
         className={`${stickyOn ? 'sticky z-[5] mb-2' : ''} -mx-3 px-3 py-2 bg-background border-b border-border/60 flex items-center justify-between ${minimized ? 'opacity-70' : ''}`}
       >
         <div className="flex items-center gap-2 min-w-0">
-          {supplier && (
+          {supplier && dragEnabled && (
             <button {...attributes} {...listeners}
               className="touch-none p-1 -ml-1 text-muted-foreground/50 hover:text-muted-foreground cursor-grab active:cursor-grabbing shrink-0"
               aria-label="Povleci dobavitelja"
@@ -714,7 +719,10 @@ export function OrderList({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
   const noSensors = useSensors();
-  const dragSensors = editable ? sensors : noSensors;
+  // Moving is off by default so a stray touch never reshuffles the list; the user switches it on.
+  const [moveMode, setMoveMode] = useState(false);
+  const canMove = editable && moveMode;
+  const dragSensors = canMove ? sensors : noSensors;
 
   const getSupplierName = (id: string) => suppliers.find(s => s.id === id)?.name || '—';
 
@@ -986,6 +994,15 @@ export function OrderList({
               {mode === 'supplier' ? 'Dobavitelji' : 'Skladišče'}
             </button>
           ))}
+          {editable && (
+            <button onClick={() => setMoveMode(m => !m)} aria-pressed={moveMode}
+              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors flex items-center gap-1 whitespace-nowrap ${
+                moveMode ? 'bg-amber-500 text-white' : 'bg-muted text-muted-foreground hover:bg-accent'
+              }`}
+            >
+              <GripVertical className="w-3.5 h-3.5" /> {moveMode ? 'Premikanje: vklop' : 'Premikanje'}
+            </button>
+          )}
         </div>
         {/* Quick nav */}
         <div className="px-4 pb-2 overflow-x-auto">
@@ -1050,6 +1067,7 @@ export function OrderList({
                         const calcQty = active ? getCalcOrderQty(article, order) : 0;
                         return (
                           <SortableArticleCard
+                            dragEnabled={canMove}
                             key={article.id}
                             article={article}
                             order={order}
@@ -1092,6 +1110,7 @@ export function OrderList({
               return (
                 <div key={supplierId} ref={el => { supplierRefs.current[supplierId] = el; }}>
                   <SortableSupplierSection
+                    dragEnabled={canMove}
                     id={supplierId}
                     supplier={supplier}
                     supplierHasOrders={supplierHasOrders(supplierId)}
@@ -1122,6 +1141,7 @@ export function OrderList({
                               const calcQty = active ? getCalcOrderQty(article, order) : 0;
                               return (
                                 <SortableArticleCard
+                                  dragEnabled={canMove}
                                   key={article.id}
                                   article={article}
                                   order={order}
