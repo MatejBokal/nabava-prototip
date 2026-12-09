@@ -10,6 +10,7 @@ import { IngredientLinks } from '@/components/IngredientLinks';
 import { markOrdered, startNewRound } from '@/data/departments';
 import { useDepartmentRequests, useIngredientLinks, useOrganization } from '@/hooks/useDepartments';
 import { DepartmentView } from '@/components/DepartmentView';
+import { InventoryView } from '@/components/InventoryView';
 
 import { useCategories } from '@/hooks/useCategories';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -20,7 +21,7 @@ import { SettingsView } from '@/components/SettingsView';
 import { SyncStatus } from '@/components/SyncStatus';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ClipboardList, Settings, ShoppingCart, Plus, X, Check } from 'lucide-react';
+import { ClipboardList, Settings, ShoppingCart, Plus, X, Check, Warehouse } from 'lucide-react';
 import { Category } from '@/types/nabavni';
 import {
   AlertDialog,
@@ -162,7 +163,7 @@ function CategoryOrderList({ category }: { category: Category }) {
 }
 
 const Index = () => {
-  const [view, setView] = useState<'order' | 'settings' | 'department'>('order');
+  const [view, setView] = useState<'order' | 'settings' | 'department' | 'inventory'>('order');
   const { myDepartments } = useOrganization();
   const perms = usePermissions();
   const { categories: allCategories, addCategory, removeCategory, canEdit: canEditCategories } = useCategories();
@@ -182,6 +183,10 @@ const Index = () => {
   const departmentOnly = perms.loaded && categories.length === 0;
   if (view === 'department' || (departmentOnly && myDepartments.length > 0 && view !== 'settings')) {
     return <DepartmentView onBack={departmentOnly ? () => setView('settings') : () => setView('order')} backLabel={departmentOnly ? 'Nastavitve' : undefined} />;
+  }
+
+  if (view === 'inventory') {
+    return <InventoryView onBack={() => setView('order')} />;
   }
 
   if (view === 'settings') {
@@ -289,6 +294,9 @@ const Index = () => {
             {editingCategories ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
           </Button>
           )}
+          <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => setView('inventory')} title="Inventura">
+            <Warehouse className="w-5 h-5" />
+          </Button>
           {myDepartments.length > 0 && (
             <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => setView('department')} title="Potrebe oddelka">
               <ClipboardList className="w-5 h-5" />
