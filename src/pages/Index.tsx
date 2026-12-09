@@ -185,7 +185,7 @@ const Index = () => {
     return <DepartmentView onBack={departmentOnly ? () => setView('settings') : () => setView('order')} backLabel={departmentOnly ? 'Nastavitve' : undefined} />;
   }
 
-  if (view === 'inventory') {
+  if (view === 'inventory' && perms.can('inventory')) {
     return <InventoryView onBack={() => setView('order')} />;
   }
 
@@ -294,9 +294,11 @@ const Index = () => {
             {editingCategories ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
           </Button>
           )}
+          {perms.can('inventory') && (
           <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => setView('inventory')} title="Inventura">
             <Warehouse className="w-5 h-5" />
           </Button>
+          )}
           {myDepartments.length > 0 && (
             <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => setView('department')} title="Potrebe oddelka">
               <ClipboardList className="w-5 h-5" />

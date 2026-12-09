@@ -75,8 +75,8 @@ export function InventoryView({ onBack }: { onBack: () => void }) {
   const [openInventory, setOpenInventory] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
-  const canCount = perms.can('stock');
-  const canEdit = perms.can('edit');
+  const canCount = perms.can('inventory');
+  const canEdit = perms.can('inventory') || perms.can('edit');
 
   const storageArticles = useMemo(() => (storage ? articles.filter(a => a.storageId === storage.id) : []), [articles, storage]);
   const qty = useMemo(() => {
