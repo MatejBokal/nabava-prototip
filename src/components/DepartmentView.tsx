@@ -31,7 +31,7 @@ const isPending = (r: DepartmentRequest) =>
  * the department. Stock and quantities are filled in as usual; "Oddaj" hands them to the buyer.
  */
 export function DepartmentView({ onBack, backLabel = 'Nazaj na nabavo' }: { onBack: () => void; backLabel?: string }) {
-  const { myDepartments, isAdmin, storagesOf } = useOrganization();
+  const { myDepartments, isAdmin, storagesOf, ownDepartmentId } = useOrganization();
   const [chosen, setChosen] = useState<string | null>(null);
   const [tab, setTab] = useState<'plan' | 'list' | 'recipes'>('plan');
   const { requests, reviews } = useDepartmentRequests();
@@ -39,7 +39,7 @@ export function DepartmentView({ onBack, backLabel = 'Nazaj na nabavo' }: { onBa
   const { data: allStorages = [] } = useQuery({ queryKey: keys.storageTypes, queryFn: withPending(keys.storageTypes, fetchStorageTypes) });
   const { data: suppliers = [] } = useQuery({ queryKey: keys.suppliers, queryFn: withPending(keys.suppliers, fetchSuppliers) });
 
-  const department = myDepartments.find(d => d.id === chosen) ?? myDepartments[0];
+  const department = myDepartments.find(d => d.id === (chosen ?? ownDepartmentId)) ?? myDepartments[0];
   const storageIds = department ? storagesOf(department.id) : new Set<string>();
   const storageTypes = allStorages.filter(s => storageIds.has(s.id));
   const articles = allArticles.filter(a => a.storageId && storageIds.has(a.storageId));

@@ -171,8 +171,11 @@ function CategoryOrderList({ category }: { category: Category }) {
 }
 
 const Index = () => {
-  const [view, setView] = useState<'order' | 'settings' | 'department'>('order');
-  const { myDepartments } = useOrganization();
+  // An account that works for a department (e.g. the prep kitchen) starts in that department's
+  // list, even if it also has areas of its own; it gets to the purchase list with "Nabavni list".
+  const [chosenView, setView] = useState<'order' | 'settings' | 'department' | null>(null);
+  const { myDepartments, ownDepartmentId } = useOrganization();
+  const view = chosenView ?? (ownDepartmentId ? 'department' : 'order');
   const perms = usePermissions();
   const { categories: allCategories, addCategory, removeCategory, canEdit: canEditCategories } = useCategories();
   const categories = allCategories.filter(c => perms.seesCategory(c.value));
@@ -190,7 +193,7 @@ const Index = () => {
   // Someone without a purchase list of their own works only in their department.
   const departmentOnly = perms.loaded && categories.length === 0;
   if (view === 'department' || (departmentOnly && myDepartments.length > 0 && view !== 'settings')) {
-    return <DepartmentView onBack={departmentOnly ? () => setView('settings') : () => setView('order')} backLabel={departmentOnly ? 'Nastavitve' : undefined} />;
+    return <DepartmentView onBack={departmentOnly ? () => setView('settings') : () => setView('order')} backLabel={departmentOnly ? 'Nastavitve' : ownDepartmentId ? 'Nabavni list' : undefined} />;
   }
 
   if (view === 'settings') {

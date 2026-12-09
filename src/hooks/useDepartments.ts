@@ -17,6 +17,8 @@ export function useOrganization() {
   return {
     organizationId: me?.organizationId ?? null,
     isAdmin,
+    /** The department this account works for (e.g. the prep kitchen's account); its list opens first. */
+    ownDepartmentId: departments.some(x => x.id === me?.departmentId) ? me!.departmentId : null,
     departments,
     myDepartments: departments.filter(x => isAdmin || x.id === me?.departmentId),
     /** May link departments' raw materials to articles (whoever sends orders or edits articles). */
