@@ -421,6 +421,96 @@ export type Database = {
           },
         ]
       }
+      article_shelf: {
+        Row: {
+          article_id: string
+          organization_id: string
+          position: string
+          pack_name: string
+          pack_size: number | null
+          updated_at: string
+        }
+        Insert: {
+          article_id: string
+          organization_id?: string
+          position?: string
+          pack_name?: string
+          pack_size?: number | null
+          updated_at?: string
+        }
+        Update: {
+          article_id?: string
+          organization_id?: string
+          position?: string
+          pack_name?: string
+          pack_size?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      inventory_counts: {
+        Row: {
+          organization_id: string
+          storage_id: string
+          article_id: string
+          quantity: number
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          organization_id?: string
+          storage_id: string
+          article_id: string
+          quantity: number
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          organization_id?: string
+          storage_id?: string
+          article_id?: string
+          quantity?: number
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      inventories: {
+        Row: {
+          id: string
+          organization_id: string
+          storage_id: string | null
+          storage_name: string
+          category: string
+          created_at: string
+          created_by: string | null
+          created_by_email: string
+          lines: Json
+        }
+        Insert: {
+          id?: string
+          organization_id?: string
+          storage_id?: string | null
+          storage_name?: string
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          created_by_email?: string
+          lines?: Json
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          storage_id?: string | null
+          storage_name?: string
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          created_by_email?: string
+          lines?: Json
+        }
+        Relationships: []
+      }
       sales_recipes: {
         Row: {
           organization_id: string

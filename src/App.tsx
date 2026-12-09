@@ -13,6 +13,7 @@ import "@/data/mutations";
 import "@/data/departments";
 import "@/data/recipes";
 import "@/data/members";
+import "@/data/inventory";
 
 const App = () => (
   <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions} onSuccess={resumePendingWrites}>
