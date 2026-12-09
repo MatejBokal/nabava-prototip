@@ -15,7 +15,7 @@ import { deleteRequest, requestsKey, saveRequest, submitRequests, type RequestsD
 import { useDepartmentRequests, useOrganization } from '@/hooks/useDepartments';
 import { flushAllPending } from '@/hooks/useDebouncedUpdate';
 import { fmtQty } from '@/lib/recipes';
-import type { DepartmentRequest } from '@/lib/departmentRequests';
+import { reviewStatus, type DepartmentRequest } from '@/lib/departmentRequests';
 import type { OrderEntry } from '@/types/nabavni';
 
 const noop = () => {};
@@ -34,7 +34,7 @@ export function DepartmentView({ onBack, backLabel = 'Nazaj na nabavo' }: { onBa
   const { myDepartments, isAdmin, storagesOf } = useOrganization();
   const [chosen, setChosen] = useState<string | null>(null);
   const [tab, setTab] = useState<'plan' | 'list' | 'recipes'>('plan');
-  const { requests } = useDepartmentRequests();
+  const { requests, reviews } = useDepartmentRequests();
   const { data: allArticles = [] } = useQuery({ queryKey: keys.articles, queryFn: withPending(keys.articles, fetchArticles) });
   const { data: allStorages = [] } = useQuery({ queryKey: keys.storageTypes, queryFn: withPending(keys.storageTypes, fetchStorageTypes) });
   const { data: suppliers = [] } = useQuery({ queryKey: keys.suppliers, queryFn: withPending(keys.suppliers, fetchSuppliers) });
@@ -48,6 +48,7 @@ export function DepartmentView({ onBack, backLabel = 'Nazaj na nabavo' }: { onBa
   const open = useMemo(() => new Map(mine.filter(r => isOpen(r) && r.articleId).map(r => [r.articleId!, r])), [mine]);
   const openByRecipe = useMemo(() => new Map(mine.filter(r => isOpen(r) && r.recipeId).map(r => [r.recipeId!, r])), [mine]);
   const ordered = mine.filter(r => !isOpen(r));
+  const submitted = mine.filter(r => r.status === 'submitted' && (r.submittedQuantity ?? 0) > 0);
   const pending = mine.filter(isPending).length;
 
   // The list works with order entries; here they are the department's requests.
@@ -117,6 +118,27 @@ export function DepartmentView({ onBack, backLabel = 'Nazaj na nabavo' }: { onBa
     ? `${recipeOf(r.recipeId)?.name ?? 'Izdelek'}: ${fmtQty(r.submittedQuantity ?? r.quantity)} ${recipeOf(r.recipeId)?.yieldUnit ?? ''}`
     : `${articleOf(r.articleId)?.name ?? 'Artikel'}: ${fmtQty(r.submittedQuantity ?? r.quantity)} ${articleOf(r.articleId)?.unit ?? ''}`);
 
+  /** What the buyer decided about a submitted request (see DepartmentReviews). */
+  const statusOf = (r: DepartmentRequest) => {
+    const st = reviewStatus(r, reviews);
+    if (!st) return null;
+    if (st.kind === 'pending') return <span className="text-amber-700 dark:text-amber-300">čaka na pregled</span>;
+    if (st.kind === 'confirmed') return <span className="text-green-700 dark:text-green-400">potrjeno, pride od dobavitelja</span>;
+    if (st.kind === 'in_stock') return <span className="text-sky-700 dark:text-sky-300">zavrnjeno, na zalogi (vzemi iz skladišča)</span>;
+    return (
+      <span className="text-sky-700 dark:text-sky-300">
+        {st.lines.map(l => {
+          const a = articleOf(l.articleId);
+          const unit = a?.unit ?? '';
+          const what = l.approved >= l.need ? 'naročeno'
+            : l.approved === 0 ? 'na zalogi'
+              : `naročeno ${fmtQty(l.approved)} ${unit}, ${fmtQty(l.need - l.approved)} ${unit} na zalogi`;
+          return `${a?.name ?? 'Artikel'}: ${what}`;
+        }).join(' · ')}
+      </span>
+    );
+  };
+
   return (
     <div className="max-w-lg mx-auto min-h-dvh bg-background">
       <div className="px-4 pt-3 pb-2">
@@ -183,6 +205,19 @@ export function DepartmentView({ onBack, backLabel = 'Nazaj na nabavo' }: { onBa
         />
       )}
 
+      {tab !== 'recipes' && submitted.length > 0 && (
+        <section className={`px-3 ${ordered.length ? 'pb-3' : 'pb-[calc(7rem+var(--safe-bottom))]'}`}>
+          <h2 className="text-lg font-bold text-primary mb-1">Oddano nabavi</h2>
+          <p className="text-xs text-muted-foreground mb-1">Nabava vsak artikel potrdi ali pove, da je na zalogi.</p>
+          {submitted.map(r => (
+            <div key={r.id} className="text-sm py-1">
+              {label(r)}
+              <span className="block text-xs">{statusOf(r)}</span>
+            </div>
+          ))}
+        </section>
+      )}
+
       {tab !== 'recipes' && ordered.length > 0 && (
         <section className="px-3 pb-[calc(7rem+var(--safe-bottom))]">
           <h2 className="text-lg font-bold text-primary mb-1">Že v naročilu</h2>
@@ -190,7 +225,10 @@ export function DepartmentView({ onBack, backLabel = 'Nazaj na nabavo' }: { onBa
           {ordered.map(r => (
             <div key={r.id} className="flex items-center gap-2 text-sm py-1">
               <Check className="w-4 h-4 text-primary shrink-0" />
-              {label(r)}
+              <span>
+                {label(r)}
+                {reviews.some(v => v.requestId === r.id) && <span className="block text-xs">{statusOf(r)}</span>}
+              </span>
             </div>
           ))}
         </section>

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { computeRecipeDemand, explode, type RecipeLine } from './recipes';
-import { addRequestDemand, demandByOrigin, linesForSend, newOrderRound, requestNeeds, reviewDecision, reviewItems, unlinkedNeeds, type DepartmentRequest, type RequestLine, type RequestReview } from './departmentRequests';
+import { addRequestDemand, demandByOrigin, linesForSend, newOrderRound, requestNeeds, reviewDecision, reviewItems, reviewStatus, unlinkedNeeds, type DepartmentRequest, type RequestLine, type RequestReview } from './departmentRequests';
 
 const line = (parentArticleId: string, ingredientArticleId: string, quantity: number): RecipeLine =>
   ({ id: `${parentArticleId}-${ingredientArticleId}`, parentArticleId, ingredientArticleId, quantity });
@@ -154,5 +154,17 @@ describe("the buyer's review", () => {
     expect(newOrderRound(recipes, [tomato({ status: 'ordered' })], sent, none, [review(3)]).remove).toEqual(['r1']);
     expect(newOrderRound(recipes, [tomato()], [], none, [review(0)])).toEqual({ remove: ['r1'], keep: [], reject: ['r1'] });
     expect(newOrderRound(recipes, [tomato()], [], none, [])).toEqual({ remove: [], keep: [], reject: [] });
+  });
+});
+
+describe('what the department sees', () => {
+  const r = req({ articleId: 'paradižnik', submittedQuantity: 5 });
+  const v = (approvedQuantity: number): RequestReview => ({ requestId: 'r1', articleId: 'paradižnik', needQuantity: 5, approvedQuantity });
+  it('waiting, confirmed, in stock or partly', () => {
+    expect(reviewStatus(req({ status: 'draft' }), [])).toBeNull();
+    expect(reviewStatus(r, [])).toEqual({ kind: 'pending' });
+    expect(reviewStatus(r, [v(5)])?.kind).toBe('confirmed');
+    expect(reviewStatus(r, [v(0)])?.kind).toBe('in_stock');
+    expect(reviewStatus(r, [v(2)])).toEqual({ kind: 'partly', lines: [{ articleId: 'paradižnik', need: 5, approved: 2 }] });
   });
 });

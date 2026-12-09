@@ -239,3 +239,17 @@ export function demandByOrigin(d: IngredientDemand): { departmentId: string | nu
   }
   return [...out].map(([departmentId, qty]) => ({ departmentId, qty }));
 }
+
+/** What a department sees about one submitted request: still waiting, or the buyer's decisions. */
+export type ReviewStatus =
+  | { kind: 'pending' }
+  | { kind: 'confirmed' | 'in_stock' | 'partly'; lines: { articleId: string; need: number; approved: number }[] };
+
+export function reviewStatus(r: DepartmentRequest, reviews: RequestReview[]): ReviewStatus | null {
+  if (r.status === 'draft') return null;
+  const mine = reviews.filter(v => v.requestId === r.id);
+  if (mine.length === 0) return { kind: 'pending' };
+  const lines = mine.map(v => ({ articleId: v.articleId, need: v.needQuantity, approved: v.approvedQuantity }));
+  const kind = lines.every(l => l.approved >= l.need) ? 'confirmed' : lines.every(l => l.approved === 0) ? 'in_stock' : 'partly';
+  return { kind, lines };
+}
