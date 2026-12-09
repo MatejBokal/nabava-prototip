@@ -4,7 +4,7 @@ import { defineMutation, queryClient } from './sync';
 import { check, ensureSession } from './errors';
 import { organizationKey, type Member, type OrganizationData } from './departments';
 
-export const ACTIONS = ['stock', 'send', 'edit', 'templates', 'new_order'] as const;
+export const ACTIONS = ['stock', 'send', 'edit', 'templates', 'new_order', 'inventory'] as const;
 export type Action = typeof ACTIONS[number];
 export const ACTION_LABELS: Record<Action, string> = {
   stock: 'Vnaša zalogo in količine',
@@ -12,6 +12,7 @@ export const ACTION_LABELS: Record<Action, string> = {
   edit: 'Ureja artikle, dobavitelje in skladišča',
   templates: 'Ureja sporočila dobaviteljem',
   new_order: 'Pritisne »Nova nabava«',
+  inventory: 'Dela inventuro',
 };
 
 export interface Category { id: string; organizationId: string; value: string; label: string; sortOrder: number; archived: boolean }

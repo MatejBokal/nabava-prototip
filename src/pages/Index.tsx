@@ -11,6 +11,7 @@ import { DepartmentReviews } from '@/components/DepartmentReviews';
 import { markOrdered, startNewRound } from '@/data/departments';
 import { useDepartmentRequests, useIngredientLinks, useOrganization } from '@/hooks/useDepartments';
 import { DepartmentView } from '@/components/DepartmentView';
+import { InventoryView } from '@/components/InventoryView';
 
 import { useCategories } from '@/hooks/useCategories';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -21,7 +22,7 @@ import { SettingsView } from '@/components/SettingsView';
 import { SyncStatus } from '@/components/SyncStatus';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ClipboardList, Settings, ShoppingCart, Plus, X, Check } from 'lucide-react';
+import { ClipboardList, Settings, ShoppingCart, Plus, X, Check, Warehouse } from 'lucide-react';
 import { Category } from '@/types/nabavni';
 import {
   AlertDialog,
@@ -173,7 +174,7 @@ function CategoryOrderList({ category }: { category: Category }) {
 const Index = () => {
   // An account that works for a department (e.g. the prep kitchen) starts in that department's
   // list, even if it also has areas of its own; it gets to the purchase list with "Nabavni list".
-  const [chosenView, setView] = useState<'order' | 'settings' | 'department' | null>(null);
+  const [chosenView, setView] = useState<'order' | 'settings' | 'department' | 'inventory' | null>(null);
   const { myDepartments, ownDepartmentId } = useOrganization();
   const view = chosenView ?? (ownDepartmentId ? 'department' : 'order');
   const perms = usePermissions();
@@ -194,6 +195,10 @@ const Index = () => {
   const departmentOnly = perms.loaded && categories.length === 0;
   if (view === 'department' || (departmentOnly && myDepartments.length > 0 && view !== 'settings')) {
     return <DepartmentView onBack={departmentOnly ? () => setView('settings') : () => setView('order')} backLabel={departmentOnly ? 'Nastavitve' : ownDepartmentId ? 'Nabavni list' : undefined} />;
+  }
+
+  if (view === 'inventory' && perms.can('inventory')) {
+    return <InventoryView onBack={() => setView('order')} />;
   }
 
   if (view === 'settings') {
@@ -299,6 +304,11 @@ const Index = () => {
             title={editingCategories ? 'Končaj urejanje' : 'Uredi področja'}
           >
             {editingCategories ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+          </Button>
+          )}
+          {perms.can('inventory') && (
+          <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => setView('inventory')} title="Inventura">
+            <Warehouse className="w-5 h-5" />
           </Button>
           )}
           {myDepartments.length > 0 && (

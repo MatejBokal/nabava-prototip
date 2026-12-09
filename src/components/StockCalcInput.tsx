@@ -4,10 +4,13 @@ import { evalExpression } from '@/lib/calc';
 interface Props {
   value: number | null;
   onCommit: (value: number | null) => void;
+  placeholder?: string;
+  ariaLabel?: string;
+  disabled?: boolean;
 }
 
 /** Stock field with a mini calculator: type "3*6+2", Enter/blur stores the result. */
-export function StockCalcInput({ value, onCommit }: Props) {
+export function StockCalcInput({ value, onCommit, placeholder = 'zal.', ariaLabel = 'Stanje zaloge', disabled }: Props) {
   const [draft, setDraft] = useState(value !== null ? String(value) : '');
   const [focused, setFocused] = useState(false);
   const [invalid, setInvalid] = useState(false);
@@ -43,8 +46,9 @@ export function StockCalcInput({ value, onCommit }: Props) {
         inputMode="tel"
         data-stock-input=""
         value={draft}
-        placeholder="zal."
-        aria-label="Stanje zaloge"
+        placeholder={placeholder}
+        disabled={disabled}
+        aria-label={ariaLabel}
         onFocus={e => { setFocused(true); e.currentTarget.select(); }}
         onBlur={() => { setFocused(false); commit(); }}
         onChange={e => { setDraft(e.target.value); setInvalid(false); }}

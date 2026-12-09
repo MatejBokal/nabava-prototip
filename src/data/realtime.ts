@@ -4,6 +4,7 @@ import { keys } from './tables';
 import { linksKey, organizationKey, requestsKey } from './departments';
 import { recipesKey } from './recipes';
 import { categoriesKey } from './members';
+import { countsKey, historyKey, shelfKey } from './inventory';
 
 /** Which cached query each table's changes (by other people) should reload. */
 const TABLES: Record<string, readonly string[]> = {
@@ -20,6 +21,9 @@ const TABLES: Record<string, readonly string[]> = {
   department_request_reviews: requestsKey,
   recipes: recipesKey,
   recipe_ingredients: recipesKey,
+  article_shelf: shelfKey,
+  inventory_counts: countsKey,
+  inventories: historyKey,
 };
 
 let started = false;
