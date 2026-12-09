@@ -13,10 +13,11 @@ const shelves = (list: Partial<Shelf>[]) => {
 };
 
 describe('inventory', () => {
-  it('sorts by position naturally, unpositioned last in storage order', () => {
-    const shelfOf = shelves([{ articleId: 'a', position: 'A10' }, { articleId: 'b', position: 'A2' }, { articleId: 'c', position: 'B1' }]);
-    const sorted = sortShelfToList([art('x', 'X', 1), art('a', 'A'), art('y', 'Y', 0), art('c', 'C'), art('b', 'B')], shelfOf);
-    expect(sorted.map(a => a.id)).toEqual(['b', 'a', 'c', 'y', 'x']);
+  it('keeps the order of the storage on the purchase list, positions do not change it', () => {
+    const sorted = sortShelfToList([art('x', 'X', 2), art('a', 'B', 0), art('b', 'A', 0), art('c', 'C', 1)]);
+    expect(sorted.map(a => a.id)).toEqual(['b', 'a', 'c', 'x']);
+    const shelfOf = shelves([{ articleId: 'x', position: 'A1' }]);
+    expect(buildLines([art('x', 'X', 2), art('c', 'C', 1)], shelfOf, () => null).map(l => l.articleId)).toEqual(['c', 'x']);
   });
 
   it('converts packs to the base unit', () => {

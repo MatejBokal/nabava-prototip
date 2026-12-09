@@ -1,6 +1,6 @@
 /**
- * Inventory (stocktaking) per storage, counted "shelf to list": the list follows the shelves
- * (by position), and every quantity is typed in the unit it sits on the shelf in (its pack).
+ * Inventory (stocktaking) per storage, counted "shelf to list": the list keeps the order of the
+ * storage on the purchase list, and every quantity is typed in the unit it sits on the shelf in (its pack).
  * Pure functions: sorting, conversion to the article's own unit, and the export tables.
  */
 import { buildXlsx, type Cell } from './xlsx';
@@ -69,22 +69,17 @@ export function toBaseQuantity(quantity: number, shelf: Shelf): number | null {
   return shelf.packSize ? round(quantity * shelf.packSize) : null;
 }
 
-/** "A3" before "A10"; articles without a position last, in their order in the storage. */
-export function compareShelf<T extends ArticleLike>(a: T, b: T, shelfOf: (id: string) => Shelf): number {
-  const pa = shelfOf(a.id).position.trim();
-  const pb = shelfOf(b.id).position.trim();
-  if (pa && !pb) return -1;
-  if (!pa && pb) return 1;
-  if (pa !== pb) return pa.localeCompare(pb, 'sl', { numeric: true, sensitivity: 'base' });
-  return a.storageSortOrder - b.storageSortOrder || a.name.localeCompare(b.name, 'sl');
+/** The same order as the storage on the purchase list (see OrderList's storage view). */
+export function compareStorageOrder<T extends ArticleLike>(a: T, b: T): number {
+  return a.storageSortOrder - b.storageSortOrder || a.name.localeCompare(b.name);
 }
 
-export function sortShelfToList<T extends ArticleLike>(articles: T[], shelfOf: (id: string) => Shelf): T[] {
-  return [...articles].sort((a, b) => compareShelf(a, b, shelfOf));
+export function sortShelfToList<T extends ArticleLike>(articles: T[]): T[] {
+  return [...articles].sort(compareStorageOrder);
 }
 
 export function buildLines(articles: ArticleLike[], shelfOf: (id: string) => Shelf, quantityOf: (id: string) => number | null): InventoryLine[] {
-  return sortShelfToList(articles, shelfOf).map(a => {
+  return sortShelfToList(articles).map(a => {
     const shelf = shelfOf(a.id);
     const quantity = quantityOf(a.id);
     return {
