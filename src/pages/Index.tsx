@@ -5,8 +5,9 @@ import { useMemo } from 'react';
 import { useRecipes, RecipeDemandContext } from '@/hooks/useRecipes';
 import { isIOS, smsHref } from '@/lib/device';
 import { computeRecipeDemand, finalOrderQty, fmtQty } from '@/lib/recipes';
-import { addRequestDemand, linesForSend, newOrderRound, unlinkedNeeds } from '@/lib/departmentRequests';
+import { addRequestDemand, linesForSend, newOrderRound, reviewItems, unlinkedNeeds } from '@/lib/departmentRequests';
 import { IngredientLinks } from '@/components/IngredientLinks';
+import { DepartmentReviews } from '@/components/DepartmentReviews';
 import { markOrdered, startNewRound } from '@/data/departments';
 import { useDepartmentRequests, useIngredientLinks, useOrganization } from '@/hooks/useDepartments';
 import { DepartmentView } from '@/components/DepartmentView';
@@ -48,7 +49,7 @@ function CategoryOrderList({ category }: { category: Category }) {
   const [mailToSend, setMailToSend] = useState<MailMessage | null>(null);
   const { recipes, exclusions, articles: allArticles, toggleExclusion, clearExclusions } = useRecipes();
   const { departments, organizationId, canLink } = useOrganization();
-  const { requests, lines: requestLines, needs } = useDepartmentRequests();
+  const { requests, lines: requestLines, needs, reviews } = useDepartmentRequests();
   const links = useIngredientLinks();
   // Department plans reach the buyer as computed raw materials, through the links to articles.
   const needsCtx = useMemo(() => ({ recipes, needs, links }), [recipes, needs, links]);
@@ -56,8 +57,14 @@ function CategoryOrderList({ category }: { category: Category }) {
   const demand = useMemo(() => {
     const q = new Map(orders.map(o => [o.articleId, o.manualOrderQty ?? 0]));
     const own = computeRecipeDemand(recipes, id => q.get(id) ?? 0, exclusions);
-    return addRequestDemand(own, needsCtx, requests, requestLines, exclusions);
-  }, [orders, recipes, exclusions, requests, requestLines, needsCtx]);
+    // Department requests count only as far as the buyer confirmed them (see DepartmentReviews).
+    return addRequestDemand(own, needsCtx, requests, requestLines, exclusions, reviews);
+  }, [orders, recipes, exclusions, requests, requestLines, needsCtx, reviews]);
+  const toReview = useMemo(() => {
+    if (!perms.can('send')) return [];
+    const here = new Set(articles.map(a => a.id));
+    return reviewItems(needsCtx, requests, requestLines, exclusions, reviews).filter(i => here.has(i.articleId));
+  }, [perms, articles, needsCtx, requests, requestLines, exclusions, reviews]);
   const ctx = useMemo(() => ({
     demand, exclusions, toggleExclusion,
     articleName: (id: string) => allArticles.find(a => a.id === id)?.name ?? '',
@@ -90,7 +97,7 @@ function CategoryOrderList({ category }: { category: Category }) {
     if (orderLines.length === 0) return;
 
     const canSend = supplier.contactMethod === 'sms' ? supplier.phone || supplier.email : supplier.email;
-    const covered = linesForSend(needsCtx, requests, requestLines, exclusions, new Set(supplierArticles.map(a => a.id)));
+    const covered = linesForSend(needsCtx, requests, requestLines, exclusions, new Set(supplierArticles.map(a => a.id)), reviews);
     if (canSend && covered.length) markOrdered({ lines: covered, at: new Date().toISOString() });
 
     const template = getTemplate(supplierId);
@@ -114,7 +121,7 @@ function CategoryOrderList({ category }: { category: Category }) {
 
   /** "Nova nabava": clears the user's own entries in the storages they see (every user has their own list). */
   const handleClearOrders = (articleIds: string[]) => {
-    const round = newOrderRound(needsCtx, requests, requestLines, exclusions);
+    const round = newOrderRound(needsCtx, requests, requestLines, exclusions, reviews);
     if (round.remove.length || round.keep.length) startNewRound(round);
     clearOrders(articleIds);
     clearExclusions(articleIds);
@@ -131,6 +138,8 @@ function CategoryOrderList({ category }: { category: Category }) {
       <IngredientLinks organizationId={organizationId} unlinked={unlinked} links={links} articles={allArticles}
         departmentName={id => departments.find(d => d.id === id)?.name ?? 'Oddelek'} />
     )}
+    <DepartmentReviews items={toReview} articleOf={id => allArticles.find(a => a.id === id)}
+      departmentName={id => departments.find(d => d.id === id)?.name ?? 'Oddelek'} />
     <OrderList
       articles={articles}
       suppliers={suppliers}
@@ -163,8 +172,11 @@ function CategoryOrderList({ category }: { category: Category }) {
 }
 
 const Index = () => {
-  const [view, setView] = useState<'order' | 'settings' | 'department' | 'inventory'>('order');
-  const { myDepartments } = useOrganization();
+  // An account that works for a department (e.g. the prep kitchen) starts in that department's
+  // list, even if it also has areas of its own; it gets to the purchase list with "Nabavni list".
+  const [chosenView, setView] = useState<'order' | 'settings' | 'department' | 'inventory' | null>(null);
+  const { myDepartments, ownDepartmentId } = useOrganization();
+  const view = chosenView ?? (ownDepartmentId ? 'department' : 'order');
   const perms = usePermissions();
   const { categories: allCategories, addCategory, removeCategory, canEdit: canEditCategories } = useCategories();
   const categories = allCategories.filter(c => perms.seesCategory(c.value));
@@ -182,7 +194,7 @@ const Index = () => {
   // Someone without a purchase list of their own works only in their department.
   const departmentOnly = perms.loaded && categories.length === 0;
   if (view === 'department' || (departmentOnly && myDepartments.length > 0 && view !== 'settings')) {
-    return <DepartmentView onBack={departmentOnly ? () => setView('settings') : () => setView('order')} backLabel={departmentOnly ? 'Nastavitve' : undefined} />;
+    return <DepartmentView onBack={departmentOnly ? () => setView('settings') : () => setView('order')} backLabel={departmentOnly ? 'Nastavitve' : ownDepartmentId ? 'Nabavni list' : undefined} />;
   }
 
   if (view === 'inventory' && perms.can('inventory')) {

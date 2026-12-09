@@ -18,6 +18,7 @@ const TABLES: Record<string, readonly string[]> = {
   departments: organizationKey,
   department_requests: requestsKey,
   department_request_lines: requestsKey,
+  department_request_reviews: requestsKey,
   recipes: recipesKey,
   recipe_ingredients: recipesKey,
   article_shelf: shelfKey,
