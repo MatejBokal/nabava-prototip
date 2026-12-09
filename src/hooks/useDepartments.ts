@@ -4,7 +4,7 @@ import * as d from '@/data/departments';
 import { currentUserId } from '@/lib/currentUser';
 
 const EMPTY_ORG: d.OrganizationData = { members: [], departments: [], departmentStorages: [] };
-const EMPTY_REQUESTS: d.RequestsData = { requests: [], lines: [], needs: [] };
+const EMPTY_REQUESTS: d.RequestsData = { requests: [], lines: [], needs: [], reviews: [] };
 
 /** The logged-in user's organization, role and departments they may enter requests for. */
 export function useOrganization() {
@@ -26,10 +26,10 @@ export function useOrganization() {
   };
 }
 
-export function useDepartmentRequests(): d.RequestsData {
+export function useDepartmentRequests(): Required<d.RequestsData> {
   const { data = EMPTY_REQUESTS } = useQuery({ queryKey: d.requestsKey, queryFn: withPending(d.requestsKey, d.fetchRequests) });
-  // A cache saved on the device by an older version has no needs yet.
-  return data.needs ? data : { ...data, needs: [] };
+  // A cache saved on the device by an older version has no needs or reviews yet.
+  return { ...data, needs: data.needs ?? [], reviews: data.reviews ?? [] };
 }
 
 /** Links from raw materials to articles; only the buyer and admins can read them. */

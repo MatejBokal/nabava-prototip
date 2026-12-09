@@ -371,6 +371,33 @@ export type Database = {
         }
         Relationships: []
       }
+      department_request_reviews: {
+        Row: {
+          request_id: string
+          article_id: string
+          need_quantity: number
+          approved_quantity: number
+          reviewed_by: string | null
+          reviewed_at: string
+        }
+        Insert: {
+          request_id: string
+          article_id: string
+          need_quantity: number
+          approved_quantity: number
+          reviewed_by?: string | null
+          reviewed_at?: string
+        }
+        Update: {
+          request_id?: string
+          article_id?: string
+          need_quantity?: number
+          approved_quantity?: number
+          reviewed_by?: string | null
+          reviewed_at?: string
+        }
+        Relationships: []
+      }
       user_hidden_storages: {
         Row: {
           created_at: string

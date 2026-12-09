@@ -25,6 +25,12 @@ export interface RequestLine {
   clearedQuantity: number;
 }
 
+/**
+ * The buyer's decision on one raw material of a request: how much of `needQuantity` to order.
+ * Zero means "we have it in stock". A decision made for another quantity no longer counts.
+ */
+export interface RequestReview { requestId: string; articleId: string; needQuantity: number; approvedQuantity: number }
+
 /** Raw material a planned product needs, computed by the department at "Oddaj" (the buyer cannot read recipes). */
 export interface RequestNeed { requestId: string; ingredientKey: string; name: string; unit: string; quantity: number }
 /** The article a raw material means, set once by the buyer: `factor` article units per one ingredient unit. */
@@ -37,6 +43,19 @@ const linkKey = (ingredientKey: string, unit: string) => `${ingredientKey}|${uni
 
 const lineKey = (requestId: string, articleId: string) => `${requestId}/${articleId}`;
 const indexLines = (lines: RequestLine[]) => new Map(lines.map(l => [lineKey(l.requestId, l.articleId), l]));
+type ReviewIndex = Map<string, RequestReview> | undefined;
+const indexReviews = (reviews?: RequestReview[]): ReviewIndex =>
+  reviews && new Map(reviews.map(v => [lineKey(v.requestId, v.articleId), v]));
+
+/**
+ * How much of a need the buyer wants ordered: the approved quantity, or null while it waits for
+ * review. Without reviews (`undefined`) everything a department asks for counts.
+ */
+function approvedOf(reviews: ReviewIndex, requestId: string, articleId: string, need: number): number | null {
+  if (!reviews) return need;
+  const v = reviews.get(lineKey(requestId, articleId));
+  return v && round2(v.needQuantity) === round2(need) ? v.approvedQuantity : null;
+}
 
 /**
  * Raw materials (articles) a submitted request needs, through all recipe levels. A planned
@@ -85,13 +104,16 @@ export function unlinkedNeeds(
 /** Adds what departments still need to the demand from the buyer's own recipes. */
 export function addRequestDemand(
   demand: Map<string, IngredientDemand>, recipes: RecipeLine[] | NeedsContext, requests: DepartmentRequest[],
-  lines: RequestLine[], excluded: Set<string>,
+  lines: RequestLine[], excluded: Set<string>, reviews?: RequestReview[],
 ): Map<string, IngredientDemand> {
   const out = new Map([...demand].map(([k, v]) => [k, { total: v.total, sources: [...v.sources] }]));
   const byKey = indexLines(lines);
+  const decided = indexReviews(reviews);
   for (const r of requests) {
     for (const [articleId, need] of requestNeeds(recipes, r, excluded)) {
-      const qty = round2(need - (byKey.get(lineKey(r.id, articleId))?.clearedQuantity ?? 0));
+      const approved = approvedOf(decided, r.id, articleId, need);
+      if (approved === null) continue; // waits for the buyer's review
+      const qty = round2(approved - (byKey.get(lineKey(r.id, articleId))?.clearedQuantity ?? 0));
       if (qty <= 0) continue;
       const d = out.get(articleId) ?? { total: 0, sources: [] };
       d.total = round2(d.total + qty);
@@ -105,43 +127,107 @@ export function addRequestDemand(
 /** Lines to record when an order with these articles goes out to a supplier. */
 export function linesForSend(
   recipes: RecipeLine[] | NeedsContext, requests: DepartmentRequest[], lines: RequestLine[],
-  excluded: Set<string>, articleIds: Set<string>,
+  excluded: Set<string>, articleIds: Set<string>, reviews?: RequestReview[],
 ): RequestLine[] {
   const byKey = indexLines(lines);
+  const decided = indexReviews(reviews);
   return requests.flatMap(r => [...requestNeeds(recipes, r, excluded)].flatMap(([articleId, need]) => {
     if (!articleIds.has(articleId) || excluded.has(articleId)) return [];
+    const approved = approvedOf(decided, r.id, articleId, need);
+    if (approved === null) return [];
     const clearedQuantity = byKey.get(lineKey(r.id, articleId))?.clearedQuantity ?? 0;
-    return need > clearedQuantity ? [{ requestId: r.id, articleId, quantity: need, clearedQuantity }] : [];
+    return approved > clearedQuantity ? [{ requestId: r.id, articleId, quantity: approved, clearedQuantity }] : [];
   }));
 }
 
 /**
  * "Nova nabava": requests that were ordered in full go away. Of partly ordered ones the ordered
  * part (and what was in stock) is not asked for again. Anything not ordered yet stays.
+ * Requests the buyer turned down in full ("we have it in stock") go away too: `reject` lists
+ * them, as they never reached an order.
  */
 export function newOrderRound(
   recipes: RecipeLine[] | NeedsContext, requests: DepartmentRequest[], lines: RequestLine[], excluded: Set<string>,
-): { remove: string[]; keep: RequestLine[] } {
+  reviews?: RequestReview[],
+): { remove: string[]; keep: RequestLine[]; reject: string[] } {
   const byKey = indexLines(lines);
+  const decided = indexReviews(reviews);
   const { needs = [], links = [] } = ctxOf(recipes);
   const linked = new Set(links.map(l => linkKey(l.ingredientKey, l.unit)));
   const unlinked = new Set(needs.filter(n => !linked.has(linkKey(n.ingredientKey, n.unit))).map(n => n.requestId));
   const remove: string[] = [];
   const keep: RequestLine[] = [];
+  const reject: string[] = [];
   for (const r of requests) {
+    if (r.status === 'submitted' && decided && !unlinked.has(r.id)) {
+      const all = [...requestNeeds(recipes, r, excluded)];
+      if (all.length && all.every(([articleId, need]) => approvedOf(decided, r.id, articleId, need) === 0)) {
+        reject.push(r.id);
+        remove.push(r.id);
+      }
+    }
     if (r.status !== 'ordered') continue;
     let complete = true;
     const done: RequestLine[] = [];
     for (const [articleId, need] of requestNeeds(recipes, r, excluded)) {
+      // What still had to be ordered: the approved part, or all of it while not reviewed.
+      const target = approvedOf(decided, r.id, articleId, need) ?? need;
       const ordered = excluded.has(articleId) ? need : byKey.get(lineKey(r.id, articleId))?.quantity ?? 0;
-      if (ordered < need) complete = false;
+      if (ordered < target) complete = false;
       if (ordered > 0) done.push({ requestId: r.id, articleId, quantity: ordered, clearedQuantity: ordered });
     }
     if (unlinked.has(r.id)) complete = false; // something not linked yet cannot have been ordered
     if (complete) remove.push(r.id);
     else keep.push(...done);
   }
-  return { remove, keep };
+  return { remove, keep, reject };
+}
+
+/** One raw material a department asked for, as the buyer reviews it (requests of one department added up). */
+export interface ReviewItem {
+  departmentId: string;
+  articleId: string;
+  need: number;
+  /** The requests it comes from, each with its own need. */
+  parts: { requestId: string; need: number }[];
+  /** What the buyer approved in total, or null while (part of it) waits for review. */
+  approved: number | null;
+}
+
+/** What departments submitted and is not ordered yet, per department and article, for the buyer's review. */
+export function reviewItems(
+  recipes: RecipeLine[] | NeedsContext, requests: DepartmentRequest[], lines: RequestLine[],
+  excluded: Set<string>, reviews: RequestReview[],
+): ReviewItem[] {
+  const byKey = indexLines(lines);
+  const decided = indexReviews(reviews);
+  const out = new Map<string, ReviewItem & { pending: boolean }>();
+  for (const r of requests) {
+    if (r.status === 'draft') continue;
+    for (const [articleId, need] of requestNeeds(recipes, r, excluded)) {
+      const line = byKey.get(lineKey(r.id, articleId));
+      if (line && line.quantity > line.clearedQuantity) continue; // already in an order
+      const key = `${r.departmentId}/${articleId}`;
+      const item = out.get(key) ?? { departmentId: r.departmentId, articleId, need: 0, parts: [], approved: 0, pending: false };
+      const approved = approvedOf(decided, r.id, articleId, need);
+      item.need = round2(item.need + need);
+      item.parts.push({ requestId: r.id, need });
+      if (approved === null) item.pending = true;
+      else item.approved = round2((item.approved ?? 0) + approved);
+      out.set(key, item);
+    }
+  }
+  return [...out.values()].map(({ pending, ...item }) => ({ ...item, approved: pending ? null : item.approved }));
+}
+
+/** The buyer's decision on an item: `quantity` to order, spread over the requests it comes from. */
+export function reviewDecision(item: ReviewItem, quantity: number): RequestReview[] {
+  let rest = Math.max(0, quantity);
+  return item.parts.map((p, i) => {
+    const approvedQuantity = round2(i === item.parts.length - 1 ? rest : Math.min(p.need, rest));
+    rest = round2(rest - approvedQuantity);
+    return { requestId: p.requestId, articleId: item.articleId, needQuantity: p.need, approvedQuantity };
+  });
 }
 
 /** Demand split per origin, for the note under an article. */

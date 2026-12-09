@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { computeRecipeDemand, explode, type RecipeLine } from './recipes';
-import { addRequestDemand, demandByOrigin, linesForSend, newOrderRound, requestNeeds, unlinkedNeeds, type DepartmentRequest, type RequestLine } from './departmentRequests';
+import { addRequestDemand, demandByOrigin, linesForSend, newOrderRound, requestNeeds, reviewDecision, reviewItems, unlinkedNeeds, type DepartmentRequest, type RequestLine, type RequestReview } from './departmentRequests';
 
 const line = (parentArticleId: string, ingredientArticleId: string, quantity: number): RecipeLine =>
   ({ id: `${parentArticleId}-${ingredientArticleId}`, parentArticleId, ingredientArticleId, quantity });
@@ -57,7 +57,7 @@ describe('department requests', () => {
     expect(newOrderRound(recipes, [req({ status: 'ordered' })], lines, none).remove).toEqual(['r1']);
   });
   it('Nova nabava keeps what was not ordered yet', () => {
-    expect(newOrderRound(recipes, [req()], [], none)).toEqual({ remove: [], keep: [] });
+    expect(newOrderRound(recipes, [req()], [], none)).toEqual({ remove: [], keep: [], reject: [] });
     const lines = linesForSend(recipes, [req()], [], none, new Set(['olje']));
     const round = newOrderRound(recipes, [req({ status: 'ordered' })], lines, none);
     expect(round.remove).toEqual([]);
@@ -109,5 +109,50 @@ describe('planned products (computed needs and links)', () => {
     const allLinked = { ...ctx, links: [...links, { ingredientKey: 'olje', unit: 'l', articleId: 'olje', factor: 1 }] };
     const all = linesForSend(allLinked, [ordered], [], none, new Set(['med-kg', 'olje']));
     expect(newOrderRound(allLinked, [ordered], all, none).remove).toEqual(['p']);
+  });
+});
+
+describe("the buyer's review", () => {
+  const tomato = (over: Partial<DepartmentRequest> = {}) => req({ articleId: 'paradižnik', submittedQuantity: 5, ...over });
+  const review = (approvedQuantity: number, needQuantity = 5, articleId = 'paradižnik'): RequestReview =>
+    ({ requestId: 'r1', articleId, needQuantity, approvedQuantity });
+  const demand = (reviews: RequestReview[], r = tomato()) =>
+    addRequestDemand(new Map(), recipes, [r], [], none, reviews).get('paradižnik')?.total ?? 0;
+
+  it('orders nothing until the buyer confirms', () => {
+    expect(demand([])).toBe(0);
+    expect(demand([review(5)])).toBe(5);
+  });
+  it('orders only the part not in stock', () => {
+    expect(demand([review(3)])).toBe(3);
+    expect(linesForSend(recipes, [tomato()], [], none, new Set(['paradižnik']), [review(3)]))
+      .toEqual([{ requestId: 'r1', articleId: 'paradižnik', quantity: 3, clearedQuantity: 0 }]);
+  });
+  it('orders nothing when rejected (in stock)', () => {
+    expect(demand([review(0)])).toBe(0);
+    expect(linesForSend(recipes, [tomato()], [], none, new Set(['paradižnik']), [review(0)])).toEqual([]);
+  });
+  it('asks again when the department submits another quantity', () => {
+    expect(demand([review(5)], tomato({ submittedQuantity: 8 }))).toBe(0);
+    expect(reviewItems(recipes, [tomato({ submittedQuantity: 8 })], [], none, [review(5)])[0].approved).toBeNull();
+  });
+  it('lists items per department and article, and spreads a decision over their requests', () => {
+    const r2 = req({ id: 'r2' }); // burger sauce: 2 tomatoes
+    const items = reviewItems(recipes, [tomato(), r2], [], none, []);
+    const t = items.find(i => i.articleId === 'paradižnik')!;
+    expect(t).toMatchObject({ departmentId: 'prip', need: 7, approved: null });
+    expect(reviewDecision(t, 6).map(v => v.approvedQuantity)).toEqual([5, 1]);
+    expect(reviewDecision(t, 9).map(v => v.approvedQuantity)).toEqual([5, 4]);
+    expect(reviewItems(recipes, [tomato()], [], none, [review(3)])[0].approved).toBe(3);
+  });
+  it('leaves out what is already in an order', () => {
+    const sent = [{ requestId: 'r1', articleId: 'paradižnik', quantity: 5, clearedQuantity: 0 }];
+    expect(reviewItems(recipes, [tomato({ status: 'ordered' })], sent, none, [review(5)])).toEqual([]);
+  });
+  it('Nova nabava removes a partly confirmed request once its part is ordered, and a rejected one', () => {
+    const sent = linesForSend(recipes, [tomato()], [], none, new Set(['paradižnik']), [review(3)]);
+    expect(newOrderRound(recipes, [tomato({ status: 'ordered' })], sent, none, [review(3)]).remove).toEqual(['r1']);
+    expect(newOrderRound(recipes, [tomato()], [], none, [review(0)])).toEqual({ remove: ['r1'], keep: [], reject: ['r1'] });
+    expect(newOrderRound(recipes, [tomato()], [], none, [])).toEqual({ remove: [], keep: [], reject: [] });
   });
 });

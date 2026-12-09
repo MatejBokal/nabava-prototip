@@ -34,4 +34,16 @@ CREATE POLICY "Buyer deletes department_request_reviews" ON public.department_re
   USING (EXISTS (SELECT 1 FROM public.department_requests r
     WHERE r.id = request_id AND r.status <> 'draft' AND private.can_do(r.organization_id, 'send')));
 
+-- When the department submits another quantity, the earlier decision no longer applies.
+CREATE FUNCTION private.reset_department_request_reviews() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  DELETE FROM public.department_request_reviews WHERE request_id = NEW.id;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION private.reset_department_request_reviews() FROM PUBLIC;
+CREATE TRIGGER department_requests_reset_reviews AFTER UPDATE OF submitted_quantity ON public.department_requests
+  FOR EACH ROW WHEN (NEW.submitted_quantity IS DISTINCT FROM OLD.submitted_quantity)
+  EXECUTE FUNCTION private.reset_department_request_reviews();
+
 ALTER PUBLICATION supabase_realtime ADD TABLE public.department_request_reviews;
