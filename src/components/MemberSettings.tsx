@@ -54,8 +54,8 @@ export function MemberSettings() {
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground">
-        Admin vidi in sme vse. Član vidi samo izbrana področja (v njih izbrana skladišča; brez izbire vsa) in sme samo označena dejanja.
-        Član z oddelkom ima tudi nabavni list in plan svojega oddelka.
+        Admin vidi in sme vse. Član vidi nabavni list samo, če mu ga vklopiš, in v njem samo izbrana področja (v njih izbrana
+        skladišča; brez izbire vsa) in sme samo označena dejanja. Član z oddelkom ima list in plan svojega oddelka.
       </p>
       <div className="bg-card rounded-lg p-3 space-y-2">
         <div className="text-sm font-medium">Dodaj člana</div>
@@ -82,6 +82,7 @@ function MemberCard({ member, org, email, departments }: {
   const { rows: categories } = useCategories();
   const { data: storages = [] } = useQuery({ queryKey: keys.storageTypes, queryFn: withPending(keys.storageTypes, fetchStorageTypes) });
   const [confirm, setConfirm] = useState(false);
+  const [listOn, setListOn] = useState<boolean | null>(null);
   const isMe = member.userId === currentUserId();
   const isAdmin = member.role === 'admin';
   const base = { organizationId: member.organizationId, userId: member.userId };
@@ -91,6 +92,14 @@ function MemberCard({ member, org, email, departments }: {
   const pickedValues = new Set(shownCats.filter(c => myCats.has(c.id)).map(c => c.value));
   const storagesInAreas = storages.filter(s => pickedValues.has(s.category));
   const set = (updates: Partial<Pick<Member, 'role' | 'departmentId' | 'actions'>>) => updateMember({ ...base, updates });
+  // Seeing the purchase list means having at least one area; "ne vidi" takes all of them away.
+  const seesList = listOn ?? myCats.size > 0;
+  const setSeesList = (on: boolean) => {
+    setListOn(on);
+    if (on) return;
+    myCats.forEach(id => setMemberArea({ ...base, id, kind: 'category', on: false }));
+    myStorages.forEach(id => setMemberArea({ ...base, id, kind: 'storage', on: false }));
+  };
 
   return (
     <div className="bg-card rounded-lg p-3 space-y-3">
@@ -124,9 +133,24 @@ function MemberCard({ member, org, email, departments }: {
       </div>
 
       {isAdmin ? (
-        <p className="text-xs text-muted-foreground">Admin vidi vsa področja in sme vse.</p>
+        <p className="text-xs text-muted-foreground">
+          Admin vidi celoten nabavni list in sme vse. Če naj ta račun vidi samo svoj oddelek, ga nastavi kot Član.
+        </p>
       ) : (
         <>
+          <div>
+            <div className="text-[11px] text-muted-foreground mb-1">Nabavni list</div>
+            <div className="flex flex-wrap gap-1">
+              <button type="button" className={chip(seesList)} aria-pressed={seesList} onClick={() => !seesList && setSeesList(true)}>vidi</button>
+              <button type="button" className={chip(!seesList)} aria-pressed={!seesList} onClick={() => seesList && setSeesList(false)}>ne vidi</button>
+            </div>
+            {!seesList && (
+              <p className="text-xs text-muted-foreground mt-1">
+                {member.departmentId ? 'Vidi samo potrebe svojega oddelka.' : 'Brez oddelka ne vidi ničesar. Izberi oddelek zgoraj.'}
+              </p>
+            )}
+          </div>
+          {seesList && (<>
           <div>
             <div className="text-[11px] text-muted-foreground mb-1">Področja na nabavnem listu</div>
             <div className="flex flex-wrap gap-1">
@@ -163,7 +187,8 @@ function MemberCard({ member, org, email, departments }: {
               </label>
             ))}
           </div>
-          {myCats.size === 0 && !member.departmentId && <Badge variant="outline" className="text-[10px]">zaenkrat ne vidi ničesar</Badge>}
+          {myCats.size === 0 && <Badge variant="outline" className="text-[10px]">izberi vsaj eno področje, sicer nabavnega lista ne vidi</Badge>}
+          </>)}
         </>
       )}
 

@@ -1,6 +1,6 @@
 /** Organization, departments and department requests: loaders and offline changes. */
 import { supabase } from '@/integrations/supabase/client';
-import type { DepartmentRequest, IngredientLink, RequestLine, RequestNeed } from '@/lib/departmentRequests';
+import type { DepartmentRequest, IngredientLink, RequestLine, RequestNeed, RequestReview } from '@/lib/departmentRequests';
 import { defineMutation } from './sync';
 import { check, ensureSession } from './errors';
 
@@ -13,7 +13,8 @@ export interface OrganizationData {
   members: Member[]; departments: Department[]; departmentStorages: DepartmentStorage[];
   memberCategories?: MemberVisibility[]; memberStorages?: MemberVisibility[];
 }
-export interface RequestsData { requests: DepartmentRequest[]; lines: RequestLine[]; needs: RequestNeed[] }
+/** `reviews` is missing in a cache saved on the device by an older version. */
+export interface RequestsData { requests: DepartmentRequest[]; lines: RequestLine[]; needs: RequestNeed[]; reviews?: RequestReview[] }
 
 export const organizationKey = ['organization'] as const;
 export const requestsKey = ['department_requests'] as const;
@@ -45,15 +46,21 @@ export async function fetchOrganization(): Promise<OrganizationData> {
 }
 
 export async function fetchRequests(): Promise<RequestsData> {
-  const [requests, lines, needs] = await Promise.all([
+  const [requests, lines, needs, reviews] = await Promise.all([
     supabase.from('department_requests').select('*').order('created_at'),
     supabase.from('department_request_lines').select('*'),
     supabase.from('department_request_needs').select('*'),
+    supabase.from('department_request_reviews').select('*'),
   ]);
   check(requests);
   check(lines);
   check(needs);
+  check(reviews);
   return {
+    reviews: (reviews.data ?? []).map(v => ({
+      requestId: v.request_id, articleId: v.article_id,
+      needQuantity: Number(v.need_quantity), approvedQuantity: Number(v.approved_quantity),
+    })),
     needs: (needs.data ?? []).map(n => ({
       requestId: n.request_id, ingredientKey: n.ingredient_key, name: n.name, unit: n.unit, quantity: Number(n.quantity),
     })),
@@ -189,7 +196,10 @@ export const submitRequests = defineMutation<{ items: SubmitItem[]; at: string }
     key: requestsKey,
     fn: (d: RequestsData, { items }) => {
       const replaced = new Set(items.filter(i => i.needs || i.quantity <= 0).map(i => i.id));
+      // A new quantity needs a new decision (the database does the same, see the reviews migration).
+      const changed = new Set(items.filter(i => d.requests.find(r => r.id === i.id)?.submittedQuantity !== i.quantity).map(i => i.id));
       return {
+        reviews: (d.reviews ?? []).filter(v => !changed.has(v.requestId)),
         ...requests(list => list.flatMap(r => {
           const item = items.find(i => i.id === r.id);
           if (!item || r.status === 'ordered') return [r];
@@ -252,11 +262,13 @@ export const markOrdered = defineMutation<{ lines: RequestLine[]; at: string }>(
 });
 
 /** "Nova nabava" for department requests (see newOrderRound). */
-export const startNewRound = defineMutation<{ remove: string[]; keep: RequestLine[] }>({
+export const startNewRound = defineMutation<{ remove: string[]; keep: RequestLine[]; reject?: string[] }>({
   name: 'departmentRequests.newRound',
-  run: async ({ remove, keep }) => {
+  run: async ({ remove, keep, reject = [] }) => {
     await ensureSession();
     if (keep.length) check(await supabase.from('department_request_lines').upsert(lineRows(keep)));
+    // Turned down in full: closed like an ordered request, so "Nova nabava" may remove it.
+    if (reject.length) check(await supabase.from('department_requests').update({ status: 'ordered' }).in('id', reject).eq('status', 'submitted'));
     if (remove.length) check(await supabase.from('department_requests').delete().in('id', remove).eq('status', 'ordered'));
   },
   apply: [{
@@ -265,6 +277,44 @@ export const startNewRound = defineMutation<{ remove: string[]; keep: RequestLin
       needs: (d.needs ?? []).filter(n => !remove.includes(n.requestId)),
       requests: d.requests.filter(r => !remove.includes(r.id)),
       lines: mergeLines(d.lines, keep).filter(l => !remove.includes(l.requestId)),
+      reviews: (d.reviews ?? []).filter(v => !remove.includes(v.requestId)),
     }),
+  }],
+});
+
+/** The buyer's decisions on submitted requests: how much of each raw material to order (0: in stock). */
+export const saveReviews = defineMutation<{ reviews: RequestReview[] }>({
+  name: 'departmentRequests.review',
+  run: async ({ reviews }) => {
+    await ensureSession();
+    check(await supabase.from('department_request_reviews').upsert(reviews.map(v => ({
+      request_id: v.requestId, article_id: v.articleId, need_quantity: v.needQuantity,
+      approved_quantity: v.approvedQuantity, reviewed_at: new Date().toISOString(),
+    }))));
+  },
+  apply: [{
+    key: requestsKey,
+    fn: (d: RequestsData, { reviews }) => {
+      const keys = new Set(reviews.map(v => `${v.requestId}/${v.articleId}`));
+      return { ...d, reviews: [...(d.reviews ?? []).filter(v => !keys.has(`${v.requestId}/${v.articleId}`)), ...reviews] };
+    },
+  }],
+});
+
+/** Takes decisions back: the items wait for review again. */
+export const clearReviews = defineMutation<{ keys: { requestId: string; articleId: string }[] }>({
+  name: 'departmentRequests.unreview',
+  run: async ({ keys }) => {
+    await ensureSession();
+    for (const k of keys) {
+      check(await supabase.from('department_request_reviews').delete().eq('request_id', k.requestId).eq('article_id', k.articleId));
+    }
+  },
+  apply: [{
+    key: requestsKey,
+    fn: (d: RequestsData, { keys }) => {
+      const gone = new Set(keys.map(k => `${k.requestId}/${k.articleId}`));
+      return { ...d, reviews: (d.reviews ?? []).filter(v => !gone.has(`${v.requestId}/${v.articleId}`)) };
+    },
   }],
 });
