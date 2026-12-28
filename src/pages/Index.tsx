@@ -107,10 +107,10 @@ function CategoryOrderList({ category }: { category: Category }) {
 
     if (supplier.contactMethod === 'sms' && supplier.phone) {
       const body = template.bodyTemplate.replace('{datum}', datum).replace('{artikli}', artikliText);
-      // Google Messages on a tablet paired to a phone can open without the text, so copy it too.
+      // Google Messages on a tablet paired to a phone ignores the link and only shows the conversation list, so copy the text too.
       try {
         await navigator.clipboard.writeText(body);
-        toast.success('Besedilo je kopirano. Če ga v sporočilu ni, ga prilepi.', { duration: 15000 });
+        toast.success(`Besedilo je kopirano. Če se odpre samo seznam sporočil, odpri pogovor ${supplier.name} (${supplier.phone}) in prilepi.`, { duration: 15000 });
       } catch {
         // no clipboard access: the link still carries the text
       }
